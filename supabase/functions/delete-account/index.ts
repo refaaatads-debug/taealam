@@ -174,6 +174,16 @@ serve(async (req) => {
       return block("عندك أرباح لم تسحبها بعد. اسحبها أولاً قبل حذف الحساب.", corsHeaders);
     }
 
+    // Same rule for unpaid in-person compensations (cancellation settlements
+    // also end up as teacher money via in_person_teacher_compensations).
+    const { data: compRows, error: compErr } = await supabase
+      .from("in_person_teacher_compensations").select("id")
+      .eq("teacher_id", userId).eq("status", "available").limit(1);
+    if (compErr) throw compErr;
+    if (compRows && compRows.length > 0) {
+      return block("عندك أرباح لم تسحبها بعد. اسحبها أولاً قبل حذف الحساب.", corsHeaders);
+    }
+
     // ---- Deletion ----
 
     // Revoke the Sign in with Apple grant (best effort, see above).
