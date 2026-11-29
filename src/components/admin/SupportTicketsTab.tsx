@@ -183,7 +183,8 @@ const SupportTicketsTab = ({ initialUser, onInitialUserHandled }: SupportTickets
           supabase.from("payment_records").select("amount, status").eq("user_id", uid),
         ]);
         const subs = (subsRes.data || []) as any[];
-        const totalMins = subs.reduce((s: number, x: any) => s + Number(x.remaining_minutes || 0), 0);
+        // Only active packages count: carried-over minutes live on the new package, old ones stay as inactive history.
+        const totalMins = subs.filter((x: any) => x.is_active).reduce((s: number, x: any) => s + Number(x.remaining_minutes || 0), 0);
         const activeSub = subs.find((s: any) => s.is_active);
         const activePlan = activeSub?.subscription_plans?.name_ar || "—";
         const planExpiry = activeSub?.ends_at || null;

@@ -108,10 +108,16 @@ Deno.serve(async (req) => {
 
     // 3) تعيين الدور
     if (make_full_admin) {
-      await admin.from("user_roles").upsert(
+      // user_roles is UNIQUE(user_id, role), not UNIQUE(user_id): the conflict
+      // target must match that constraint or Postgres rejects the statement.
+      const { error: roleError } = await admin.from("user_roles").upsert(
         { user_id: newUserId, role: "admin" } as any,
-        { onConflict: "user_id" }
+        { onConflict: "user_id,role" }
       );
+      if (roleError) {
+        console.error("create-admin-account: failed to assign admin role:", roleError);
+        throw new Error("Failed to assign admin role");
+      }
     }
 
     // 4) تعيين الصلاحيات

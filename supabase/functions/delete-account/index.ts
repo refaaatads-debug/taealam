@@ -118,7 +118,7 @@ serve(async (req) => {
     const { data: subs, error: subsErr } = await supabase
       .from("user_subscriptions").select("id")
       .eq("user_id", userId).eq("is_active", true)
-      .gt("sessions_remaining", 0).gt("ends_at", nowIso).limit(1);
+      .gt("remaining_minutes", 0).limit(1);
     if (subsErr) throw subsErr;
     if (subs && subs.length > 0) {
       return block("لا يمكن حذف الحساب وعندك حصص باقية في اشتراكك. استهلكها أو تواصل مع الدعم.", corsHeaders);

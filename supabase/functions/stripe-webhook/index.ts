@@ -2,6 +2,45 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0?bundle";
 
+// Early renewal / extra purchase: minutes the student still has on active
+// packages move to the new package instead of being lost. Packages have no
+// expiry: ends_at is legacy metadata and is ignored here.
+// The platform counts time in MINUTES (plan size = sessions_count x
+// session_duration_minutes; the balance is user_subscriptions.remaining_minutes).
+async function liveCarryOver(adminClient: any, userId: string) {
+  const { data } = await adminClient
+    .from("user_subscriptions")
+    .select("id, remaining_minutes, sessions_remaining")
+    .eq("user_id", userId)
+    .eq("is_active", true)
+    .gt("remaining_minutes", 0);
+  let minutes = 0;
+  let sessions = 0;
+  const ids: string[] = [];
+  for (const row of data ?? []) {
+    ids.push(row.id);
+    minutes += Math.max(0, Number(row.remaining_minutes) || 0);
+    sessions += Math.max(0, Number(row.sessions_remaining) || 0);
+  }
+  return { minutes, sessions, ids };
+}
+
+// Runs AFTER the new package exists. The old packages are deactivated by id (never
+// the new one), so a failure here can only leave old rows active, never lose minutes.
+async function deactivateOldPackages(adminClient: any, userId: string, ids: string[], newId: string) {
+  if (ids.length === 0) return;
+  const { error } = await adminClient
+    .from("user_subscriptions")
+    .update({ is_active: false })
+    .eq("user_id", userId)
+    .in("id", ids)
+    .neq("id", newId);
+  if (error) {
+    // The new package is already granted; throwing would make Stripe retry and grant it twice.
+    console.error("Failed to deactivate old packages after carry-over", { userId, ids, newId, error });
+  }
+}
+
 serve(async (req) => {
   let adminClient: ReturnType<typeof createClient> | null = null;
   let claimedEventId: string | null = null;
@@ -256,10 +295,7 @@ serve(async (req) => {
           .update({ status: "completed", stripe_payment_intent: session.payment_intent as string || session.subscription as string })
           .eq("stripe_session_id", session.id);
 
-        await adminClient.from("user_subscriptions")
-          .update({ is_active: false })
-          .eq("user_id", userId)
-          .eq("is_active", true);
+        const carry = await liveCarryOver(adminClient, userId);
 
         const endsAt = new Date();
         endsAt.setDate(endsAt.getDate() + 30);
@@ -271,12 +307,14 @@ serve(async (req) => {
         const { data: insertedSub } = await adminClient.from("user_subscriptions").insert({
           user_id: userId,
           plan_id: planId,
-          sessions_remaining: sessionsCount,
-          total_hours: totalMinutes / 60,
-          remaining_minutes: totalMinutes,
+          sessions_remaining: sessionsCount + carry.sessions,
+          total_hours: (totalMinutes + carry.minutes) / 60,
+          remaining_minutes: totalMinutes + carry.minutes,
           ends_at: endsAt.toISOString(),
           is_active: true,
         }).select("id").single();
+        if (!insertedSub?.id) throw new Error("Failed to create subscription package");
+        await deactivateOldPackages(adminClient, userId, carry.ids, insertedSub.id);
 
         // Issue ONE invoice per package purchase (ZATCA-compliant)
         try {
@@ -351,10 +389,35 @@ serve(async (req) => {
         const sessionsCount = parseInt(subscription.metadata?.sessions_count ?? "0");
 
         if (userId && planId && sessionsCount > 0) {
-          await adminClient.from("user_subscriptions")
-            .update({ is_active: false })
-            .eq("user_id", userId)
-            .eq("is_active", true);
+          // Same checks as the first checkout: the invoice must be paid and match
+          // the plan in the database (plan size = sessions_count x session_duration_minutes)
+          // before any minutes are granted.
+          const { data: planForRenewal } = await adminClient
+            .from("subscription_plans")
+            .select("price, sessions_count")
+            .eq("id", planId)
+            .single();
+          const expectedRenewalSubtotal = Math.round(Number(planForRenewal?.price || 0) * 100);
+          if (
+            !planForRenewal ||
+            expectedRenewalSubtotal <= 0 ||
+            (invoice.currency || "").toLowerCase() !== "sar" ||
+            !(Number(invoice.amount_paid) > 0) ||
+            invoice.subtotal !== expectedRenewalSubtotal ||
+            sessionsCount !== Number(planForRenewal.sessions_count)
+          ) {
+            console.error("Subscription renewal mismatch", {
+              invoiceId: invoice.id,
+              planId,
+              expectedRenewalSubtotal,
+              invoiceSubtotal: invoice.subtotal,
+              amountPaid: invoice.amount_paid,
+              sessionsCount,
+            });
+            throw new Error("Subscription renewal mismatch");
+          }
+
+          const carry2 = await liveCarryOver(adminClient, userId);
 
           const endsAt = new Date();
           endsAt.setDate(endsAt.getDate() + 30);
@@ -366,12 +429,14 @@ serve(async (req) => {
           const { data: insertedSub2 } = await adminClient.from("user_subscriptions").insert({
             user_id: userId,
             plan_id: planId,
-            sessions_remaining: sessionsCount,
-            total_hours: totalMinutes2 / 60,
-            remaining_minutes: totalMinutes2,
+            sessions_remaining: sessionsCount + carry2.sessions,
+            total_hours: (totalMinutes2 + carry2.minutes) / 60,
+            remaining_minutes: totalMinutes2 + carry2.minutes,
             ends_at: endsAt.toISOString(),
             is_active: true,
           }).select("id").single();
+          if (!insertedSub2?.id) throw new Error("Failed to create renewal package");
+          await deactivateOldPackages(adminClient, userId, carry2.ids, insertedSub2.id);
 
           // Issue ONE invoice for the renewal cycle
           try {
