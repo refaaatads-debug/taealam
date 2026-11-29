@@ -10,17 +10,35 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0?bundle
 async function liveCarryOver(adminClient: any, userId: string) {
   const { data } = await adminClient
     .from("user_subscriptions")
-    .select("remaining_minutes, sessions_remaining")
+    .select("id, remaining_minutes, sessions_remaining")
     .eq("user_id", userId)
     .eq("is_active", true)
     .gt("remaining_minutes", 0);
   let minutes = 0;
   let sessions = 0;
+  const ids: string[] = [];
   for (const row of data ?? []) {
+    ids.push(row.id);
     minutes += Math.max(0, Number(row.remaining_minutes) || 0);
     sessions += Math.max(0, Number(row.sessions_remaining) || 0);
   }
-  return { minutes, sessions };
+  return { minutes, sessions, ids };
+}
+
+// Runs AFTER the new package exists. The old packages are deactivated by id (never
+// the new one), so a failure here can only leave old rows active, never lose minutes.
+async function deactivateOldPackages(adminClient: any, userId: string, ids: string[], newId: string) {
+  if (ids.length === 0) return;
+  const { error } = await adminClient
+    .from("user_subscriptions")
+    .update({ is_active: false })
+    .eq("user_id", userId)
+    .in("id", ids)
+    .neq("id", newId);
+  if (error) {
+    // The new package is already granted; throwing would make Stripe retry and grant it twice.
+    console.error("Failed to deactivate old packages after carry-over", { userId, ids, newId, error });
+  }
 }
 
 serve(async (req) => {
@@ -278,10 +296,6 @@ serve(async (req) => {
           .eq("stripe_session_id", session.id);
 
         const carry = await liveCarryOver(adminClient, userId);
-        await adminClient.from("user_subscriptions")
-          .update({ is_active: false })
-          .eq("user_id", userId)
-          .eq("is_active", true);
 
         const endsAt = new Date();
         endsAt.setDate(endsAt.getDate() + 30);
@@ -299,6 +313,8 @@ serve(async (req) => {
           ends_at: endsAt.toISOString(),
           is_active: true,
         }).select("id").single();
+        if (!insertedSub?.id) throw new Error("Failed to create subscription package");
+        await deactivateOldPackages(adminClient, userId, carry.ids, insertedSub.id);
 
         // Issue ONE invoice per package purchase (ZATCA-compliant)
         try {
@@ -402,10 +418,6 @@ serve(async (req) => {
           }
 
           const carry2 = await liveCarryOver(adminClient, userId);
-          await adminClient.from("user_subscriptions")
-            .update({ is_active: false })
-            .eq("user_id", userId)
-            .eq("is_active", true);
 
           const endsAt = new Date();
           endsAt.setDate(endsAt.getDate() + 30);
@@ -423,6 +435,8 @@ serve(async (req) => {
             ends_at: endsAt.toISOString(),
             is_active: true,
           }).select("id").single();
+          if (!insertedSub2?.id) throw new Error("Failed to create renewal package");
+          await deactivateOldPackages(adminClient, userId, carry2.ids, insertedSub2.id);
 
           // Issue ONE invoice for the renewal cycle
           try {
