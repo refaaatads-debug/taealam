@@ -2,6 +2,26 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0?bundle";
 
+// Early renewal / extra purchase: minutes the student still has on live
+// (not expired) active packages move to the new package instead of being lost.
+// The platform counts time in MINUTES (plan size = sessions_count x
+// session_duration_minutes; the balance is user_subscriptions.remaining_minutes).
+async function liveCarryOver(adminClient: any, userId: string) {
+  const { data } = await adminClient
+    .from("user_subscriptions")
+    .select("remaining_minutes, sessions_remaining")
+    .eq("user_id", userId)
+    .eq("is_active", true)
+    .gt("ends_at", new Date().toISOString());
+  let minutes = 0;
+  let sessions = 0;
+  for (const row of data ?? []) {
+    minutes += Math.max(0, Number(row.remaining_minutes) || 0);
+    sessions += Math.max(0, Number(row.sessions_remaining) || 0);
+  }
+  return { minutes, sessions };
+}
+
 serve(async (req) => {
   let adminClient: ReturnType<typeof createClient> | null = null;
   let claimedEventId: string | null = null;
@@ -256,6 +276,7 @@ serve(async (req) => {
           .update({ status: "completed", stripe_payment_intent: session.payment_intent as string || session.subscription as string })
           .eq("stripe_session_id", session.id);
 
+        const carry = await liveCarryOver(adminClient, userId);
         await adminClient.from("user_subscriptions")
           .update({ is_active: false })
           .eq("user_id", userId)
@@ -271,9 +292,9 @@ serve(async (req) => {
         const { data: insertedSub } = await adminClient.from("user_subscriptions").insert({
           user_id: userId,
           plan_id: planId,
-          sessions_remaining: sessionsCount,
-          total_hours: totalMinutes / 60,
-          remaining_minutes: totalMinutes,
+          sessions_remaining: sessionsCount + carry.sessions,
+          total_hours: (totalMinutes + carry.minutes) / 60,
+          remaining_minutes: totalMinutes + carry.minutes,
           ends_at: endsAt.toISOString(),
           is_active: true,
         }).select("id").single();
@@ -352,7 +373,8 @@ serve(async (req) => {
 
         if (userId && planId && sessionsCount > 0) {
           // Same checks as the first checkout: the invoice must be paid and match
-          // the plan in the database before any sessions are granted.
+          // the plan in the database (plan size = sessions_count x session_duration_minutes)
+          // before any minutes are granted.
           const { data: planForRenewal } = await adminClient
             .from("subscription_plans")
             .select("price, sessions_count")
@@ -378,6 +400,7 @@ serve(async (req) => {
             throw new Error("Subscription renewal mismatch");
           }
 
+          const carry2 = await liveCarryOver(adminClient, userId);
           await adminClient.from("user_subscriptions")
             .update({ is_active: false })
             .eq("user_id", userId)
@@ -393,9 +416,9 @@ serve(async (req) => {
           const { data: insertedSub2 } = await adminClient.from("user_subscriptions").insert({
             user_id: userId,
             plan_id: planId,
-            sessions_remaining: sessionsCount,
-            total_hours: totalMinutes2 / 60,
-            remaining_minutes: totalMinutes2,
+            sessions_remaining: sessionsCount + carry2.sessions,
+            total_hours: (totalMinutes2 + carry2.minutes) / 60,
+            remaining_minutes: totalMinutes2 + carry2.minutes,
             ends_at: endsAt.toISOString(),
             is_active: true,
           }).select("id").single();
