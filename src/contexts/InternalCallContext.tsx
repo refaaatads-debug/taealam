@@ -51,21 +51,6 @@ const TERMINAL: InternalCallStatus[] = ["rejected", "busy", "cancelled", "missed
 const formatTime = (seconds: number) =>
   `${Math.floor(Math.max(0, seconds) / 60).toString().padStart(2, "0")}:${(Math.max(0, seconds) % 60).toString().padStart(2, "0")}`;
 
-async function getIceConfig(): Promise<RTCConfiguration> {
-  try {
-    const { data, error } = await supabase.functions.invoke("turn-credentials");
-    if (error || !data?.iceServers?.length) throw error || new Error("TURN unavailable");
-    return { iceServers: data.iceServers, bundlePolicy: "max-bundle", iceCandidatePoolSize: 6 };
-  } catch {
-    return {
-      iceServers: [
-        { urls: "stun:ajyal.app:3478" },
-        { urls: "stun:stun.l.google.com:19302" },
-      ],
-    };
-  }
-}
-
 export const useInternalCall = () => {
   const context = useContext(InternalCallContext);
   if (!context) throw new Error("useInternalCall must be used inside InternalCallProvider");
@@ -83,12 +68,6 @@ export function InternalCallProvider({ children }: { children: ReactNode }) {
   const localTrackRef = useRef<ILocalAudioTrack | null>(null);
   const remoteTrackRef = useRef<IRemoteAudioTrack | null>(null);
   const agoraClientRef = useRef<IAgoraRTCClient | null>(null);
-  const localStreamRef = useRef<MediaStream | null>(null);
-  const peerRef = useRef<RTCPeerConnection | null>(null);
-  const signalChannelRef = useRef<any>(null);
-  const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
-  const offerStartedRef = useRef(false);
-  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
   const markedConnectedRef = useRef(false);
   const ringtoneContextRef = useRef<AudioContext | null>(null);
   const ringtoneTimerRef = useRef<number | null>(null);
@@ -177,19 +156,10 @@ export function InternalCallProvider({ children }: { children: ReactNode }) {
     localTrackRef.current?.stop();
     localTrackRef.current?.close();
     localTrackRef.current = null;
-    localStreamRef.current?.getTracks().forEach((track) => track.stop());
-    localStreamRef.current = null;
-    if (remoteAudioRef.current) remoteAudioRef.current.srcObject = null;
     setMuted(false);
   }, []);
 
   const cleanupPeer = useCallback(() => {
-    if (signalChannelRef.current) supabase.removeChannel(signalChannelRef.current);
-    signalChannelRef.current = null;
-    peerRef.current?.close();
-    peerRef.current = null;
-    pendingCandidatesRef.current = [];
-    offerStartedRef.current = false;
     const client = agoraClientRef.current;
     agoraClientRef.current = null;
     if (client) {
@@ -200,24 +170,13 @@ export function InternalCallProvider({ children }: { children: ReactNode }) {
     setPeerState("new");
   }, []);
 
-  const ensureMicrophone = useCallback(async (provider: "agora" | "webrtc") => {
-    if (provider === "agora" && localTrackRef.current) return;
-    if (provider === "webrtc" && localStreamRef.current?.active) return;
+  const ensureMicrophone = useCallback(async () => {
+    if (localTrackRef.current) return;
     try {
-      if (provider === "agora") {
-        const AgoraRTC = await loadAgoraSdk();
-        const streamTrack = localStreamRef.current?.getAudioTracks()[0];
-        localTrackRef.current = streamTrack
-          ? AgoraRTC.createCustomAudioTrack({ mediaStreamTrack: streamTrack })
-          : await AgoraRTC.createMicrophoneAudioTrack({ encoderConfig: "speech_low_quality" });
-      } else {
-        localStreamRef.current = await navigator.mediaDevices.getUserMedia({
-          video: false,
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-        });
-      }
+      const AgoraRTC = await loadAgoraSdk();
+      localTrackRef.current = await AgoraRTC.createMicrophoneAudioTrack({ encoderConfig: "speech_low_quality" });
     } catch (error) {
-      console.warn(`${provider} microphone permission failed:`, error);
+      console.warn("agora microphone permission failed:", error);
       throw new Error("يلزم السماح باستخدام الميكروفون لإجراء الاتصال الداخلي");
     }
   }, []);
@@ -301,9 +260,9 @@ export function InternalCallProvider({ children }: { children: ReactNode }) {
   const startInternalCall = useCallback(async ({ studentId, bookingId, studentName }: StartCallInput) => {
     if (!user) return { success: false, code: "UNAUTHENTICATED", message: "سجّل الدخول أولًا" };
     if (call && !TERMINAL.includes(call.status)) return { success: false, code: "USER_BUSY", message: "لديك مكالمة أخرى جارية" };
-    const transportProvider: "agora" | "webrtc" = "webrtc";
+    const transportProvider = "agora" as const;
     try {
-      await ensureMicrophone(transportProvider);
+      await ensureMicrophone();
       const { data, error } = await (supabase as any).rpc("start_internal_call", {
         p_student_id: studentId,
         p_booking_id: bookingId || null,
@@ -327,10 +286,8 @@ export function InternalCallProvider({ children }: { children: ReactNode }) {
   const respond = useCallback(async (accept: boolean) => {
     if (!call) return;
     try {
-      const provider: "agora" | "webrtc" = call.transport_provider === "agora" || call.caller_agora_capable
-        ? "agora"
-        : "webrtc";
-      if (accept) await ensureMicrophone(provider);
+      const provider = "agora" as const;
+      if (accept) await ensureMicrophone();
       const { data, error } = await (supabase as any).rpc("respond_internal_call", {
         p_call_id: call.id,
         p_accept: accept,
@@ -370,86 +327,14 @@ export function InternalCallProvider({ children }: { children: ReactNode }) {
       !call ||
       !user ||
       !["connecting", "connected"].includes(call.status) ||
-      (!localTrackRef.current && !localStreamRef.current)
+      !localTrackRef.current
     ) return;
     let disposed = false;
-    let readyTimer: number | null = null;
 
     (async () => {
       cleanupPeer();
-      const provider = call.transport_provider === "agora" ? "agora" : "webrtc";
-      if (provider === "agora") {
-        await ensureMicrophone("agora");
-        if (disposed || !localTrackRef.current) return;
-      } else {
-        const pc = new RTCPeerConnection(await getIceConfig());
-        if (disposed) return pc.close();
-        peerRef.current = pc;
-        localStreamRef.current?.getAudioTracks().forEach((track) => pc.addTrack(track, localStreamRef.current!));
-        const channel = supabase.channel(`internal-voice-${call.id}`, { config: { broadcast: { self: false } } });
-        signalChannelRef.current = channel;
-        const send = (signalType: string, payload: unknown = {}) =>
-          channel.send({ type: "broadcast", event: "signal", payload: { signalType, payload, senderId: user.id } });
-        const addCandidate = async (candidate: RTCIceCandidateInit) => {
-          if (pc.remoteDescription) await pc.addIceCandidate(candidate).catch(() => {});
-          else pendingCandidatesRef.current.push(candidate);
-        };
-        const flushCandidates = async () => {
-          for (const candidate of pendingCandidatesRef.current.splice(0)) await pc.addIceCandidate(candidate).catch(() => {});
-        };
-        const createOffer = async () => {
-          if (!isCaller || offerStartedRef.current || pc.signalingState !== "stable") return;
-          offerStartedRef.current = true;
-          const offer = await pc.createOffer({ offerToReceiveAudio: true });
-          await pc.setLocalDescription(offer);
-          await send("offer", { sdp: pc.localDescription?.toJSON() });
-        };
-        pc.onicecandidate = (event) => event.candidate && send("ice", { candidate: event.candidate.toJSON() });
-        pc.ontrack = (event) => {
-          const stream = event.streams[0] || new MediaStream([event.track]);
-          if (remoteAudioRef.current) {
-            remoteAudioRef.current.srcObject = stream;
-            void remoteAudioRef.current.play().catch(() => {});
-          }
-        };
-        pc.onconnectionstatechange = async () => {
-          const state = pc.connectionState;
-          setPeerState(state === "connected" ? "connected" : state === "failed" ? "failed" : "connecting");
-          if (state === "connected" && !markedConnectedRef.current) {
-            markedConnectedRef.current = true;
-            const { data: connectedData } = await (supabase as any).rpc("mark_internal_call_connected", { p_call_id: call.id });
-            if (connectedData?.call) applyCallUpdate(connectedData.call as InternalCall);
-          }
-          if (state === "failed") void endCall("connection_failed");
-        };
-        channel.on("broadcast", { event: "signal" }, async ({ payload }: any) => {
-          if (!payload || payload.senderId === user.id) return;
-          if (payload.signalType === "ready") await createOffer();
-          else if (payload.signalType === "offer" && !isCaller) {
-            await pc.setRemoteDescription(payload.payload.sdp);
-            await flushCandidates();
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            await send("answer", { sdp: pc.localDescription?.toJSON() });
-          } else if (payload.signalType === "answer" && isCaller && pc.signalingState === "have-local-offer") {
-            await pc.setRemoteDescription(payload.payload.sdp);
-            await flushCandidates();
-          } else if (payload.signalType === "ice" && payload.payload?.candidate) {
-            await addCandidate(payload.payload.candidate);
-          } else if (payload.signalType === "hangup") {
-            void endCall("remote_ended");
-          }
-        });
-        channel.subscribe((status) => {
-          if (status !== "SUBSCRIBED" || isCaller) return;
-          void send("ready");
-          readyTimer = window.setInterval(() => {
-            if (!pc.remoteDescription) void send("ready");
-            else if (readyTimer) window.clearInterval(readyTimer);
-          }, 900);
-        });
-        return;
-      }
+      await ensureMicrophone();
+      if (disposed || !localTrackRef.current) return;
 
       const { data, error } = await supabase.functions.invoke("internal-call-transport-token", {
         body: { callId: call.id },
@@ -525,7 +410,6 @@ export function InternalCallProvider({ children }: { children: ReactNode }) {
 
     return () => {
       disposed = true;
-      if (readyTimer) window.clearInterval(readyTimer);
       cleanupPeer();
     };
   }, [call?.id, Boolean(call && ["connecting", "connected"].includes(call.status)), user?.id]);
@@ -552,11 +436,7 @@ export function InternalCallProvider({ children }: { children: ReactNode }) {
 
   const toggleMute = () => {
     const next = !muted;
-    if (call?.transport_provider === "agora") {
-      void localTrackRef.current?.setMuted(next).catch((error) => console.warn("Agora mute failed:", error));
-    } else {
-      localStreamRef.current?.getAudioTracks().forEach((track) => { track.enabled = !next; });
-    }
+    void localTrackRef.current?.setMuted(next).catch((error) => console.warn("Agora mute failed:", error));
     setMuted(next);
   };
 
@@ -572,7 +452,6 @@ export function InternalCallProvider({ children }: { children: ReactNode }) {
   return (
     <InternalCallContext.Provider value={{ startInternalCall, hasActiveCall: Boolean(call && !TERMINAL.includes(call.status)) }}>
       {children}
-      <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
       {call && (
         <div className="fixed bottom-20 left-4 right-4 z-[100] mx-auto max-w-sm md:bottom-6 md:left-6 md:right-auto" dir="rtl">
           <div className="overflow-hidden rounded-3xl border border-white/30 bg-[#102f55] text-white shadow-2xl shadow-slate-950/35">
