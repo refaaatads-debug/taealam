@@ -351,6 +351,33 @@ serve(async (req) => {
         const sessionsCount = parseInt(subscription.metadata?.sessions_count ?? "0");
 
         if (userId && planId && sessionsCount > 0) {
+          // Same checks as the first checkout: the invoice must be paid and match
+          // the plan in the database before any sessions are granted.
+          const { data: planForRenewal } = await adminClient
+            .from("subscription_plans")
+            .select("price, sessions_count")
+            .eq("id", planId)
+            .single();
+          const expectedRenewalSubtotal = Math.round(Number(planForRenewal?.price || 0) * 100);
+          if (
+            !planForRenewal ||
+            expectedRenewalSubtotal <= 0 ||
+            (invoice.currency || "").toLowerCase() !== "sar" ||
+            !(Number(invoice.amount_paid) > 0) ||
+            invoice.subtotal !== expectedRenewalSubtotal ||
+            sessionsCount !== Number(planForRenewal.sessions_count)
+          ) {
+            console.error("Subscription renewal mismatch", {
+              invoiceId: invoice.id,
+              planId,
+              expectedRenewalSubtotal,
+              invoiceSubtotal: invoice.subtotal,
+              amountPaid: invoice.amount_paid,
+              sessionsCount,
+            });
+            throw new Error("Subscription renewal mismatch");
+          }
+
           await adminClient.from("user_subscriptions")
             .update({ is_active: false })
             .eq("user_id", userId)
