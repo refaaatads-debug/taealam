@@ -356,6 +356,32 @@ serve(async (req) => {
         const sessionsCount = parseInt(subscription.metadata?.sessions_count ?? "0");
 
         if (userId && planId && sessionsCount > 0) {
+          // Same checks as the first checkout: only a paid SAR invoice that matches the plan price in
+          // the database grants minutes. A mismatch throws (event marked failed, nothing granted).
+          const { data: planForRenewal } = await adminClient
+            .from("subscription_plans")
+            .select("price")
+            .eq("id", planId)
+            .single();
+          const expectedRenewalSubtotal = Math.round(Number(planForRenewal?.price || 0) * 100);
+          if (
+            !planForRenewal ||
+            expectedRenewalSubtotal <= 0 ||
+            (invoice.currency || "").toLowerCase() !== "sar" ||
+            !(Number(invoice.amount_paid) > 0) ||
+            invoice.subtotal !== expectedRenewalSubtotal
+          ) {
+            console.error("Subscription renewal mismatch", {
+              invoiceId: invoice.id,
+              planId,
+              expectedRenewalSubtotal,
+              invoiceSubtotal: invoice.subtotal,
+              amountPaid: invoice.amount_paid,
+              currency: invoice.currency,
+            });
+            throw new Error("Subscription renewal mismatch");
+          }
+
           const { data: activation2, error: activationError2 } = await adminClient.rpc("activate_package", {
             p_user_id: userId,
             p_plan_id: planId,
