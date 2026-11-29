@@ -2,8 +2,9 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0?bundle";
 
-// Early renewal / extra purchase: minutes the student still has on live
-// (not expired) active packages move to the new package instead of being lost.
+// Early renewal / extra purchase: minutes the student still has on active
+// packages move to the new package instead of being lost. Packages have no
+// expiry: ends_at is legacy metadata and is ignored here.
 // The platform counts time in MINUTES (plan size = sessions_count x
 // session_duration_minutes; the balance is user_subscriptions.remaining_minutes).
 async function liveCarryOver(adminClient: any, userId: string) {
@@ -12,7 +13,7 @@ async function liveCarryOver(adminClient: any, userId: string) {
     .select("remaining_minutes, sessions_remaining")
     .eq("user_id", userId)
     .eq("is_active", true)
-    .gt("ends_at", new Date().toISOString());
+    .gt("remaining_minutes", 0);
   let minutes = 0;
   let sessions = 0;
   for (const row of data ?? []) {
