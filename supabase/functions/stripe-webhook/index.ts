@@ -46,16 +46,23 @@ serve(async (req) => {
       if (claimError.code === "23505") {
         const { data: existingEvent } = await adminClient
           .from("stripe_webhook_events")
-          .select("status")
+          .select("status, received_at")
           .eq("event_id", event.id)
           .maybeSingle();
 
-        if (existingEvent?.status === "failed") {
-          const { data: retriedEvent, error: retryClaimError } = await adminClient
+        // "failed" events are retried. A "processing" event older than STALE_PROCESSING_MS means the
+        // previous run was killed mid-way (crash, timeout, restart); retry it too. Package grants are
+        // idempotent in the database (activate_package), so a retry can never grant twice.
+        const staleCutoff = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+        const isStale = existingEvent?.status === "processing" && !!existingEvent?.received_at && existingEvent.received_at < staleCutoff;
+        if (existingEvent?.status === "failed" || isStale) {
+          let retryQuery = adminClient
             .from("stripe_webhook_events")
             .update({ status: "processing", error_message: null, received_at: new Date().toISOString() })
             .eq("event_id", event.id)
-            .eq("status", "failed")
+            .eq("status", existingEvent.status);
+          if (isStale) retryQuery = retryQuery.lt("received_at", staleCutoff);
+          const { data: retriedEvent, error: retryClaimError } = await retryQuery
             .select("event_id")
             .maybeSingle();
           if (retryClaimError) throw retryClaimError;
@@ -252,31 +259,29 @@ serve(async (req) => {
           throw new Error("Subscription payment mismatch");
         }
 
-        await adminClient.from("payment_records")
+        // One atomic, idempotent step in the database: carries over the minutes still left on the
+        // student's active packages, creates the new package, deactivates the old ones. If it fails
+        // we throw, the event is marked failed and retried, and the old packages stay untouched.
+        const { data: activation, error: activationError } = await adminClient.rpc("activate_package", {
+          p_user_id: userId,
+          p_plan_id: planId,
+          p_provider: "stripe",
+          p_external_ref: session.id,
+        });
+        if (activationError || !activation?.subscription_id) {
+          throw new Error("Package activation failed: " + (activationError?.message ?? "no subscription returned"));
+        }
+        const alreadyActivated = activation.already_activated === true;
+        const totalMinutes = Number(activation.plan_minutes) || 0;
+        const grantedMinutes = totalMinutes + (Number(activation.carried_minutes) || 0);
+        const insertedSub = { id: activation.subscription_id as string };
+
+        // Marked completed only AFTER the package exists, so a crash before this point is retried
+        // instead of being skipped by the duplicate check at the top.
+        const { error: completeError } = await adminClient.from("payment_records")
           .update({ status: "completed", stripe_payment_intent: session.payment_intent as string || session.subscription as string })
           .eq("stripe_session_id", session.id);
-
-        await adminClient.from("user_subscriptions")
-          .update({ is_active: false })
-          .eq("user_id", userId)
-          .eq("is_active", true);
-
-        const endsAt = new Date();
-        endsAt.setDate(endsAt.getDate() + 30);
-
-        const { data: planData } = await adminClient
-          .from("subscription_plans").select("session_duration_minutes").eq("id", planId).single();
-        const sessionDuration = planData?.session_duration_minutes || 45;
-        const totalMinutes = sessionsCount * sessionDuration;
-        const { data: insertedSub } = await adminClient.from("user_subscriptions").insert({
-          user_id: userId,
-          plan_id: planId,
-          sessions_remaining: sessionsCount,
-          total_hours: totalMinutes / 60,
-          remaining_minutes: totalMinutes,
-          ends_at: endsAt.toISOString(),
-          is_active: true,
-        }).select("id").single();
+        if (completeError) throw completeError;
 
         // Issue ONE invoice per package purchase (ZATCA-compliant)
         try {
@@ -325,10 +330,10 @@ serve(async (req) => {
           });
         }
 
-        await adminClient.from("notifications").insert({
+        if (!alreadyActivated) await adminClient.from("notifications").insert({
           user_id: userId,
           title: "تم تفعيل اشتراكك! 🎉",
-          body: `تم تفعيل باقتك بنجاح. لديك ${sessionsCount} حصة متاحة.`,
+          body: `تم تفعيل باقتك بنجاح. رصيدك ${grantedMinutes} دقيقة.`,
           type: "payment",
         });
 
@@ -351,27 +356,19 @@ serve(async (req) => {
         const sessionsCount = parseInt(subscription.metadata?.sessions_count ?? "0");
 
         if (userId && planId && sessionsCount > 0) {
-          await adminClient.from("user_subscriptions")
-            .update({ is_active: false })
-            .eq("user_id", userId)
-            .eq("is_active", true);
-
-          const endsAt = new Date();
-          endsAt.setDate(endsAt.getDate() + 30);
-
-          const { data: planData2 } = await adminClient
-            .from("subscription_plans").select("session_duration_minutes").eq("id", planId).single();
-          const sessionDuration2 = planData2?.session_duration_minutes || 45;
-          const totalMinutes2 = sessionsCount * sessionDuration2;
-          const { data: insertedSub2 } = await adminClient.from("user_subscriptions").insert({
-            user_id: userId,
-            plan_id: planId,
-            sessions_remaining: sessionsCount,
-            total_hours: totalMinutes2 / 60,
-            remaining_minutes: totalMinutes2,
-            ends_at: endsAt.toISOString(),
-            is_active: true,
-          }).select("id").single();
+          const { data: activation2, error: activationError2 } = await adminClient.rpc("activate_package", {
+            p_user_id: userId,
+            p_plan_id: planId,
+            p_provider: "stripe",
+            p_external_ref: invoice.id,
+          });
+          if (activationError2 || !activation2?.subscription_id) {
+            throw new Error("Renewal activation failed: " + (activationError2?.message ?? "no subscription returned"));
+          }
+          const alreadyActivated2 = activation2.already_activated === true;
+          const totalMinutes2 = Number(activation2.plan_minutes) || 0;
+          const grantedMinutes2 = totalMinutes2 + (Number(activation2.carried_minutes) || 0);
+          const insertedSub2 = { id: activation2.subscription_id as string };
 
           // Issue ONE invoice for the renewal cycle
           try {
@@ -411,10 +408,10 @@ serve(async (req) => {
             console.error("Failed to issue renewal invoice:", e);
           }
 
-          await adminClient.from("notifications").insert({
+          if (!alreadyActivated2) await adminClient.from("notifications").insert({
             user_id: userId,
             title: "تم تجديد اشتراكك! 🔄",
-            body: `تم تجديد باقتك تلقائياً. لديك ${sessionsCount} حصة جديدة.`,
+            body: `تم تجديد باقتك تلقائياً. رصيدك ${grantedMinutes2} دقيقة.`,
             type: "payment",
           });
         }
@@ -432,15 +429,12 @@ serve(async (req) => {
       const subscription = event.data.object as Stripe.Subscription;
       const userId = subscription.metadata?.user_id;
       if (userId) {
-        await adminClient.from("user_subscriptions")
-          .update({ is_active: false })
-          .eq("user_id", userId)
-          .eq("is_active", true);
-
+        // Cancelling the auto-renewal ends the billing only. Packages have no expiry, so minutes the
+        // student already paid for stay active until they are used up. Nothing is deactivated here.
         await adminClient.from("notifications").insert({
           user_id: userId,
-          title: "انتهت باقتك 📋",
-          body: "انتهى اشتراكك. يمكنك تجديد الباقة للاستمرار في التعلم.",
+          title: "تم إيقاف التجديد التلقائي 📋",
+          body: "تم إيقاف التجديد التلقائي لاشتراكك. دقائقك المتبقية ما زالت متاحة لك حتى تنتهي.",
           type: "subscription_expired",
         });
       }
