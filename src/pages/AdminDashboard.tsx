@@ -25,6 +25,7 @@ import TeacherQualityTab from "@/components/admin/TeacherQualityTab";
 import DomainSSLTab from "@/components/admin/DomainSSLTab";
 import PlansManagementTab from "@/components/admin/PlansManagementTab";
 import WithdrawalRequestsTab from "@/components/admin/WithdrawalRequestsTab";
+import AccountDeletionRequestsTab from "@/components/admin/AccountDeletionRequestsTab";
 import TeacherPaymentsTab from "@/components/admin/TeacherPaymentsTab";
 import SupportTicketsTab from "@/components/admin/SupportTicketsTab";
 import DateFilter from "@/components/admin/DateFilter";
@@ -162,6 +163,7 @@ const TAB_TITLES: Record<string, string> = {
   reports_center: "مركز التقارير",
   domain_ssl: "تقرير حالة HTTPS / SSL",
   platform_health: "صحة المنصة وجودة البيانات",
+  deletion_requests: "طلبات حذف الحساب",
 };
 
 const AdminDashboard = () => {
@@ -612,6 +614,7 @@ const AdminDashboard = () => {
     team: "manage_admins",
     admin_permissions: "manage_admins",
     platform_health: "view_overview",
+    deletion_requests: "manage_users",
   };
 
   const renderContent = () => {
@@ -669,6 +672,7 @@ const AdminDashboard = () => {
       case "domain_ssl": return <DomainSSLTab />;
       case "advanced_analytics": return <AdvancedAnalyticsTab />;
       case "platform_health": return <AdminPlatformHealthTab onNavigateTab={handleTabChange} />;
+      case "deletion_requests": return <AccountDeletionRequestsTab />;
       default: return null;
     }
   };
