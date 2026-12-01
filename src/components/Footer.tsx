@@ -15,7 +15,7 @@ const Footer = () => {
     "منصة تعليمية ذكية تربط الطلاب بأفضل المدرسين في السعودية والوطن العربي، مدعومة بالذكاء الاصطناعي."
   );
   const email = getSetting("footer_email", "");
-  const phone = getSetting("footer_phone", "+966570567341");
+  const phone = getSetting("footer_phone", "+966557406490");
   const address = getSetting("footer_address", "المملكة العربية السعودية");
   const copyright = normalizeBrandText(
     getSetting("footer_copyright", `© 2026 ${BRAND_NAME}. جميع الحقوق محفوظة.`),
