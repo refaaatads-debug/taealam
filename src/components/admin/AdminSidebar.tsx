@@ -21,7 +21,7 @@ import {
   BarChart3, Users, UserCheck, Clock, ShieldAlert, DollarSign,
   Tag, TrendingUp, MessageSquare, Settings, FileText, BookOpen,
   AlertTriangle, Shield, CreditCard, Wallet, Brain, Monitor,
-  Bell, LogOut, ShieldCheck, KeyRound, Lock, Star, Megaphone, FolderOpen, Cpu, Activity, CalendarDays, MapPin, HardDrive, Undo2, FileBarChart, Scale,
+  Bell, LogOut, ShieldCheck, KeyRound, Lock, Star, Megaphone, FolderOpen, Cpu, Activity, CalendarDays, MapPin, HardDrive, Undo2, FileBarChart, Scale, UserX,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -155,6 +155,7 @@ const AdminSidebar = ({ activeTab, onTabChange, badgeCounts, pendingTeachersCoun
       items: [
         { id: "support", title: "مركز الدعم الفني", icon: MessageSquare, badge: badgeCounts.support, permission: "customer_support" },
         { id: "violations", title: "المخالفات والمراجعة الأمنية", icon: ShieldAlert, badge: badgeCounts.unreviewed, permission: "manage_violations" },
+        { id: "deletion_requests", title: "طلبات حذف الحساب", icon: UserX, permission: "manage_users" },
       ],
     },
     {
