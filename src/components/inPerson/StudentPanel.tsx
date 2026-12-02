@@ -15,7 +15,7 @@ type Option = { id: string; name: string; enabled?: boolean };
 type Address = Option & { city_id: string; district?: string | null; latitude: number; longitude: number };
 import { fetchPromotedTeacherIds, promotedFirst } from "@/lib/teacherPromotions";
 
-type Teacher = { teacher_id: string; full_name: string; avg_rating: number; distance_km: number; service_radius_km: number };
+type Teacher = { teacher_id: string; full_name: string; avg_rating: number; distance_km: number; service_radius_km: number; gender?: string | null };
 const teachingStages = ["رياض الأطفال", "الابتدائية", "المتوسطة", "الثانوية", "قدرات", "تحصيلي"];
 
 const localDateTime = (date: Date) => {
@@ -69,6 +69,7 @@ export default function InPersonStudentPanel() {
   const [subjectId, setSubjectId] = useState("");
   const [teachingStage, setTeachingStage] = useState("");
   const [selectedTeachers, setSelectedTeachers] = useState<string[]>([]);
+  const [genderFilter, setGenderFilter] = useState<"all" | "male" | "female">("all");
   const [scheduledAt, setScheduledAt] = useState(firstAvailableAppointment);
   const [loading, setLoading] = useState(false);
   const [searchDialogOpen, setSearchDialogOpen] = useState(false);
@@ -196,7 +197,18 @@ export default function InPersonStudentPanel() {
     setSearchError("");
     const promoted = await fetchPromotedTeacherIds("in_person");
     setPromotedIds(promoted);
-    setTeachers(promotedFirst((data || []) as Teacher[], (t) => t.teacher_id, promoted));
+    // Attach teacher gender (معلم/معلمة) for the filter step; public_profiles exposes it
+    const teacherList = (data || []) as Teacher[];
+    const teacherUserIds = teacherList.map((t) => t.teacher_id);
+    if (teacherUserIds.length > 0) {
+      const { data: genderRows } = await (supabase as any)
+        .from("public_profiles")
+        .select("user_id, gender")
+        .in("user_id", teacherUserIds);
+      const genderMap = new Map<string, string | null>((genderRows ?? []).map((p: any) => [p.user_id, p.gender ?? null]));
+      teacherList.forEach((t) => { t.gender = genderMap.get(t.teacher_id) ?? null; });
+    }
+    setTeachers(promotedFirst(teacherList, (t) => t.teacher_id, promoted));
     setSelectedTeachers([]);
     setHasSearched(true);
     if (!data?.length) toast.info("لا يوجد معلمون متاحون لهذه المادة في مدينتك حاليًا.");
@@ -250,6 +262,12 @@ export default function InPersonStudentPanel() {
 
   if (!enabled) return null;
   const hasAddressInSelectedCity = addresses.some((address) => address.city_id === cityId);
+
+  // Gender filter (معلم/معلمة); teachers who have not set it appear only under الكل
+  const visibleTeachers = teachers.filter((t) => genderFilter === "all" || t.gender === genderFilter);
+  useEffect(() => {
+    setSelectedTeachers((current) => current.filter((id) => visibleTeachers.some((t) => t.teacher_id === id)));
+  }, [genderFilter, teachers]);
   const selectedCity = cities.find((city) => city.id === cityId);
   const cityUnavailable = Boolean((selectedCity && !selectedCity.enabled && addressId) || cityUnavailableMessage);
   return (
@@ -368,6 +386,13 @@ export default function InPersonStudentPanel() {
               <option value="">اختر المادة</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
             <span className="mt-1 block text-xs text-muted-foreground">تظهر جميع المواد؛ وتُعرض نتائج المعلمين بحسب المادة والمرحلة والمدينة والموعد.</span>
+          </label>
+          <label className="text-sm font-semibold">المعلم
+            <select className="mt-1.5 h-11 w-full rounded-xl border border-input bg-muted/40 px-3 font-normal outline-none transition focus:ring-2 focus:ring-primary/20" value={genderFilter} onChange={(e) => setGenderFilter(e.target.value as "all" | "male" | "female")}>
+              <option value="all">الكل</option>
+              <option value="male">معلم</option>
+              <option value="female">معلمة</option>
+            </select>
           </label>
         </div>
         <div className="mt-5 space-y-4 border-t border-border/50 pt-4" dir="rtl">
@@ -515,7 +540,7 @@ export default function InPersonStudentPanel() {
                   </div>
                   <div className="relative flex items-center gap-2 rounded-xl border border-white/80 bg-white/85 p-3 text-xs text-muted-foreground shadow-sm backdrop-blur">
                     <Sparkles className="h-4 w-4 shrink-0 text-secondary" />
-                    {loading ? "نطابق المادة والمرحلة والموعد مع المعلمين المتاحين..." : `${teachers.length} معلم مطابق لمعايير البحث`}
+                    {loading ? "نطابق المادة والمرحلة والموعد مع المعلمين المتاحين..." : `${visibleTeachers.length} معلم مطابق لمعايير البحث`}
                   </div>
                 </div>
               </section>
@@ -526,7 +551,7 @@ export default function InPersonStudentPanel() {
                     <h3 className="font-bold text-foreground">{loading ? "لحظات ونجد الخيارات المناسبة" : "اختر المعلم المناسب"}</h3>
                     <p className="mt-1 text-xs text-muted-foreground">{loading ? "نراجع التخصص والمرحلة والمسافة والتوفر" : "يمكنك اختيار معلم واحد أو أكثر"}</p>
                   </div>
-                  {!loading && teachers.length > 0 && <span className="rounded-full bg-secondary/10 px-3 py-1 text-xs font-bold text-secondary">{teachers.length} نتائج</span>}
+                  {!loading && visibleTeachers.length > 0 && <span className="rounded-full bg-secondary/10 px-3 py-1 text-xs font-bold text-secondary">{visibleTeachers.length} نتائج</span>}
                 </div>
 
                 {loading ? (
@@ -540,15 +565,15 @@ export default function InPersonStudentPanel() {
                   </div>
                 ) : searchError ? (
                   <div role="alert" className="my-auto rounded-2xl border border-destructive/20 bg-destructive/[0.04] p-5 text-sm text-destructive">{searchError}</div>
-                ) : teachers.length === 0 ? (
+                ) : visibleTeachers.length === 0 ? (
                   <div className="my-auto rounded-2xl border border-dashed p-6 text-center" role="status">
                     <Users className="mx-auto h-8 w-8 text-muted-foreground/60" />
-                    <p className="mt-3 font-bold">لا يوجد معلم متاح لهذا الموعد</p>
-                    <p className="mt-1 text-sm text-muted-foreground">جرّب تغيير اليوم أو الساعة؛ قد تتغير النتائج حسب التوفر.</p>
+                    <p className="mt-3 font-bold">{teachers.length > 0 ? "لا يوجد معلم مطابق لهذا الاختيار" : "لا يوجد معلم متاح لهذا الموعد"}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{teachers.length > 0 ? "جرّب تغيير اختيار المعلم إلى الكل." : "جرّب تغيير اليوم أو الساعة؛ قد تتغير النتائج حسب التوفر."}</p>
                   </div>
                 ) : (
                   <div className="flex-1 space-y-2 overflow-y-auto pe-1">
-                    {teachers.map((teacher) => {
+                    {visibleTeachers.map((teacher) => {
                       const selected = selectedTeachers.includes(teacher.teacher_id);
                       return (
                         <button
