@@ -34,7 +34,7 @@ interface TeacherResult {
   available_from: string | null;
   available_to: string | null;
   teaching_stages: string[];
-  profile?: { full_name: string; avatar_url: string | null };
+  profile?: { full_name: string; avatar_url: string | null; gender?: string | null };
   subjects: string[];
 }
 
@@ -72,10 +72,12 @@ const SearchTeacher = () => {
   // Quick booking form state
   const [selectedSubject, setSelectedSubject] = useState("");
   const [selectedStage, setSelectedStage] = useState("");
+  const [selectedGender, setSelectedGender] = useState<"all" | "male" | "female">("all");
   const [selectedDay, setSelectedDay] = useState(0);
   const [selectedSlots, setSelectedSlots] = useState<{ dayIndex: number; time: string }[]>([]);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [teacherCount, setTeacherCount] = useState(0);
+  const [genderByUserId, setGenderByUserId] = useState<Record<string, string | null>>({});
   const [baseRemainingMinutes, setBaseRemainingMinutes] = useState(0);
   const [reservedMinutes, setReservedMinutes] = useState(0);
   const [bookingSuccess, setBookingSuccess] = useState<{ slots: { dayLabel: string; time: string; date: string }[]; subjectName: string; teacherCount: number } | null>(null);
@@ -184,11 +186,19 @@ const SearchTeacher = () => {
           return stages.includes(selectedStage);
         });
       }
+
+      // Filter by teacher gender (معلم/معلمة); teachers who have not set it yet appear under both
+      if (selectedGender !== "all") {
+        filtered = filtered.filter((ts: any) => {
+          const g = genderByUserId[ts.teacher_profiles?.user_id];
+          return !g || g === selectedGender;
+        });
+      }
       
       setTeacherCount(filtered.length);
     };
     countTeachers();
-  }, [selectedSubject, selectedStage]);
+  }, [selectedSubject, selectedStage, selectedGender, genderByUserId]);
 
   const fetchSubjects = async () => {
     const { data } = await supabase.from("subjects").select("id, name").order("name");
@@ -206,11 +216,12 @@ const SearchTeacher = () => {
     if (!teacherProfiles) { setLoading(false); return; }
 
     const userIds = teacherProfiles.map(t => t.user_id);
-    const { data: profiles } = await supabase
+    const { data: profiles } = await (supabase as any)
       .from("public_profiles")
-      .select("user_id, full_name, avatar_url")
+      .select("user_id, full_name, avatar_url, gender")
       .in("user_id", userIds);
-    const profileMap = new Map((profiles ?? []).map(p => [p.user_id, p]));
+    const profileMap = new Map<string, { user_id: string; full_name: string; avatar_url: string | null; gender: string | null }>((profiles ?? []).map((p: any) => [p.user_id, p]));
+    setGenderByUserId(Object.fromEntries((profiles ?? []).map((p: any) => [p.user_id, p.gender ?? null])));
 
     const teacherIds = teacherProfiles.map(t => t.id);
     const { data: teacherSubjects } = await supabase
@@ -250,7 +261,10 @@ const SearchTeacher = () => {
       const matchFilterName = !filterName || name.includes(filterName);
       const matchFilterSubject = filterSubject === "all" || t.subjects.includes(filterSubject);
       const matchFilterStage = filterStage === "all" || t.teaching_stages.includes(filterStage);
-      return matchSearch && matchSubject && matchFilterName && matchFilterSubject && matchFilterStage;
+      // Gender filter (معلم/معلمة); teachers who have not set it yet appear under both choices
+      const tg = t.profile?.gender;
+      const matchGender = selectedGender === "all" || !tg || tg === selectedGender;
+      return matchSearch && matchSubject && matchFilterName && matchFilterSubject && matchFilterStage && matchGender;
     })
     .sort((a, b) => sort === "rating" ? b.avg_rating - a.avg_rating : a.hourly_rate - b.hourly_rate);
   // Admin-promoted teachers ("إعلان") appear first; the rest keep the chosen sort.
@@ -349,6 +363,7 @@ const SearchTeacher = () => {
         expires_at: expiresAt,
         teaching_stage: stageValue,
         group_id: groupId,
+        requested_gender: selectedGender === "all" ? null : selectedGender,
       }));
 
       const { error } = await supabase.from("booking_requests" as any).insert(requests as any);
@@ -369,6 +384,14 @@ const SearchTeacher = () => {
           eligibleTeachers = eligibleTeachers.filter((ts: any) => {
             const stages = ts.teacher_profiles?.teaching_stages || [];
             return stages.includes(selectedStage);
+          });
+        }
+
+        // Filter by teacher gender (معلم/معلمة); teachers who have not set it yet stay eligible
+        if (selectedGender !== "all") {
+          eligibleTeachers = eligibleTeachers.filter((ts: any) => {
+            const g = genderByUserId[ts.teacher_profiles?.user_id];
+            return !g || g === selectedGender;
           });
         }
 
@@ -398,6 +421,7 @@ const SearchTeacher = () => {
       setBookingSuccess({ slots: successSlots, subjectName: successSubjectName, teacherCount });
       setSelectedSubject("");
       setSelectedStage("");
+      setSelectedGender("all");
       setSelectedSlots([]);
     } catch (e: any) {
       toast.error(arabicBookingError(e, "تعذر إرسال الطلب. اختر موعدًا آخر ثم حاول مجددًا."));
@@ -644,8 +668,8 @@ const SearchTeacher = () => {
                   );
                 })()}
 
-                {/* Row 1: Stage first, then Subject */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                {/* Row 1: Stage, Subject, then Teacher gender */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
                   <motion.div whileHover={{ y: -2 }} className="group">
                     <p className="text-xs font-bold text-muted-foreground mb-1.5 flex items-center gap-1.5">
                       🎓 المرحلة الدراسية
@@ -683,6 +707,22 @@ const SearchTeacher = () => {
                         <CheckCircle className="h-3 w-3" /> {teacherCount} معلم متخصص جاهز
                       </motion.p>
                     )}
+                  </motion.div>
+
+                  <motion.div whileHover={{ y: -2 }} className="group">
+                    <p className="text-xs font-bold text-muted-foreground mb-1.5 flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5 text-primary" /> المعلم
+                    </p>
+                    <Select value={selectedGender} onValueChange={(v) => setSelectedGender(v as "all" | "male" | "female")}>
+                      <SelectTrigger className={`h-11 rounded-xl border-2 transition-all duration-200 ${selectedGender !== "all" ? "border-secondary/50 bg-secondary/5 shadow-sm shadow-secondary/10" : "border-border hover:border-primary/40"}`}>
+                        <SelectValue placeholder="الكل" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">الكل</SelectItem>
+                        <SelectItem value="male">معلم</SelectItem>
+                        <SelectItem value="female">معلمة</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </motion.div>
                 </div>
 

@@ -12,6 +12,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import ChatNotificationToast from "@/components/ChatNotificationToast";
 import SessionConflictDialog from "@/components/SessionConflictDialog";
+import TeacherGenderGate from "@/components/TeacherGenderGate";
 import { InternalCallProvider } from "@/contexts/InternalCallContext";
 
 // Lazy-loaded pages for code splitting
@@ -160,6 +161,7 @@ const App = () => (
           </Suspense>
           <ChatNotificationToast />
           <SessionConflictDialog />
+          <TeacherGenderGate />
           </InternalCallProvider>
         </AuthProvider>
       </BrowserRouter>

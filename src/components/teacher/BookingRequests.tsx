@@ -96,12 +96,15 @@ export default function BookingRequests({ onAccepted, embedded = false }: Bookin
       { data: rejectedIds, error: rejectedError },
       { data: activeBookings },
       { data: acceptedOnlineRequests },
+      { data: myProfile },
     ] = await Promise.all([
       supabase.from("booking_requests" as any).select("*").eq("status", "open").order("scheduled_at", { ascending: true }),
       supabase.rpc("list_my_booking_request_rejection_ids" as any),
       supabase.from("bookings").select("scheduled_at,duration_minutes,instruction_duration_minutes").eq("teacher_id", user.id).in("status", ["pending", "confirmed"]),
       supabase.from("booking_requests" as any).select("scheduled_at,duration_minutes").eq("accepted_by", user.id).eq("status", "accepted"),
+      supabase.from("profiles").select("gender").eq("user_id", user.id).single(),
     ]);
+    const myGender = (myProfile as any)?.gender as string | undefined;
     if (rejectedError) {
       toast.error("تعذر تحميل الطلبات التي رفضتها. أعد تحميل الصفحة.");
       setRequests([]);
@@ -124,6 +127,8 @@ export default function BookingRequests({ onAccepted, embedded = false }: Bookin
     ];
     const validData = (data as any[]).filter((r: any) => {
       if (rejected.has(r.id)) return false;
+      // Student requested a specific teacher gender (معلم/معلمة): hide from non-matching teachers
+      if (r.requested_gender && myGender && r.requested_gender !== myGender) return false;
       if (r.expires_at && new Date(r.expires_at).getTime() <= now) return false;
       const start = new Date(r.scheduled_at).getTime();
       const end = start + Number(r.duration_minutes || 45) * 60_000;

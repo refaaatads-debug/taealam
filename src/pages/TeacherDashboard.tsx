@@ -141,6 +141,9 @@ const TeacherDashboard = () => {
     try {
 
     const now = new Date().toISOString();
+    // Teacher's own gender: open requests with a requested_gender only count for matching teachers
+    const { data: myProfileRow } = await supabase.from("profiles").select("gender").eq("user_id", user.id).single();
+    const myGender = (myProfileRow as any)?.gender as string | undefined;
     const [
       teacherProfileResult,
       requestCountResult,
@@ -149,8 +152,12 @@ const TeacherDashboard = () => {
       waitingAcceptanceResult,
     ] = await Promise.all([
       supabase.from("teacher_profiles").select("*").eq("user_id", user.id).single(),
-      supabase.from("booking_requests").select("id", { count: "exact", head: true })
-        .eq("status", "open").gte("expires_at", now),
+      myGender
+        ? supabase.from("booking_requests").select("id", { count: "exact", head: true })
+          .eq("status", "open").gte("expires_at", now)
+          .or(`requested_gender.is.null,requested_gender.eq.${myGender}`)
+        : supabase.from("booking_requests").select("id", { count: "exact", head: true })
+          .eq("status", "open").gte("expires_at", now),
       supabase.from("bookings").select("*, subjects(name)")
         .eq("teacher_id", user.id).eq("status", "confirmed").gte("scheduled_at", now)
         .order("scheduled_at").limit(10),
