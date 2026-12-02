@@ -157,7 +157,8 @@ const TeacherDashboard = () => {
           .eq("status", "open").gte("expires_at", now)
           .or(`requested_gender.is.null,requested_gender.eq.${myGender}`)
         : supabase.from("booking_requests").select("id", { count: "exact", head: true })
-          .eq("status", "open").gte("expires_at", now),
+          .eq("status", "open").gte("expires_at", now)
+          .is("requested_gender", null),
       supabase.from("bookings").select("*, subjects(name)")
         .eq("teacher_id", user.id).eq("status", "confirmed").gte("scheduled_at", now)
         .order("scheduled_at").limit(10),
