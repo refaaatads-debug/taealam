@@ -27,6 +27,7 @@ const Profile = () => {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [studentStage, setStudentStage] = useState("");
+  const [gender, setGender] = useState("");
   const [notifyBefore, setNotifyBefore] = useState(true);
   const [notifyAfter, setNotifyAfter] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -128,12 +129,13 @@ const Profile = () => {
         }))));
     }
 
-    supabase.from("profiles").select("notify_before_session, notify_after_session, teaching_stage")
+    (supabase as any).from("profiles").select("notify_before_session, notify_after_session, teaching_stage, gender")
       .eq("user_id", user.id).single().then(({ data }) => {
         if (data) {
           setNotifyBefore(data.notify_before_session ?? true);
           setNotifyAfter(data.notify_after_session ?? true);
           setStudentStage((data as any).teaching_stage || "");
+          setGender((data as any).gender || "");
         }
       });
 
@@ -257,6 +259,10 @@ const Profile = () => {
 
   const handleSaveProfile = async () => {
     if (!user) return;
+    if (isTeacher && !gender) {
+      toast.error("اختر: معلم أم معلمة");
+      return;
+    }
     setSaving(true);
     console.log("[Profile] Saving... user:", user.id, "isTeacher:", isTeacher, "teacherProfileId:", teacherProfileId);
     try {
@@ -266,6 +272,7 @@ const Profile = () => {
         notify_before_session: notifyBefore,
         notify_after_session: notifyAfter,
         ...(isStudent ? { teaching_stage: studentStage || null } : {}),
+        ...(isTeacher ? { gender: gender || null } : {}),
       } as any).eq("user_id", user.id);
       if (profileErr) { console.error("[Profile] profiles update error:", profileErr); throw profileErr; }
       console.log("[Profile] profiles updated OK");
@@ -449,6 +456,20 @@ const Profile = () => {
                 <Label className="text-xs font-bold text-muted-foreground">رقم الجوال</Label>
                 <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="966 5X XXX XXXX" className="mt-1.5 h-11 text-right rounded-xl bg-muted/30 border-border/50" dir="ltr" />
               </div>
+              {isTeacher && (
+                <div>
+                  <Label className="text-xs font-bold text-muted-foreground">معلم / معلمة</Label>
+                  <Select value={gender} onValueChange={setGender}>
+                    <SelectTrigger className="mt-1.5 h-11 rounded-xl bg-muted/30 border-border/50">
+                      <SelectValue placeholder="اختر" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="male">معلم</SelectItem>
+                      <SelectItem value="female">معلمة</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               {isStudent && inPersonPilot && (
                 <div>
                   <Label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
