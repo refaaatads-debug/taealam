@@ -260,7 +260,6 @@ export default function InPersonStudentPanel() {
     setSelectedTeachers([]);
   };
 
-  if (!enabled) return null;
   const hasAddressInSelectedCity = addresses.some((address) => address.city_id === cityId);
 
   // Gender filter (معلم/معلمة); teachers who have not set it appear only under الكل
@@ -268,6 +267,7 @@ export default function InPersonStudentPanel() {
   useEffect(() => {
     setSelectedTeachers((current) => current.filter((id) => visibleTeachers.some((t) => t.teacher_id === id)));
   }, [genderFilter, teachers]);
+  if (!enabled) return null;
   const selectedCity = cities.find((city) => city.id === cityId);
   const cityUnavailable = Boolean((selectedCity && !selectedCity.enabled && addressId) || cityUnavailableMessage);
   return (
