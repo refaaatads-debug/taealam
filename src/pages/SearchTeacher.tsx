@@ -187,11 +187,11 @@ const SearchTeacher = () => {
         });
       }
 
-      // Filter by teacher gender (معلم/معلمة); teachers who have not set it yet appear under both
+      // Filter by teacher gender (معلم/معلمة); teachers who have not set it appear only under الكل
       if (selectedGender !== "all") {
         filtered = filtered.filter((ts: any) => {
           const g = genderByUserId[ts.teacher_profiles?.user_id];
-          return !g || g === selectedGender;
+          return g === selectedGender;
         });
       }
       
@@ -261,9 +261,9 @@ const SearchTeacher = () => {
       const matchFilterName = !filterName || name.includes(filterName);
       const matchFilterSubject = filterSubject === "all" || t.subjects.includes(filterSubject);
       const matchFilterStage = filterStage === "all" || t.teaching_stages.includes(filterStage);
-      // Gender filter (معلم/معلمة); teachers who have not set it yet appear under both choices
+      // Gender filter (معلم/معلمة); teachers who have not set it appear only under الكل
       const tg = t.profile?.gender;
-      const matchGender = selectedGender === "all" || !tg || tg === selectedGender;
+      const matchGender = selectedGender === "all" || tg === selectedGender;
       return matchSearch && matchSubject && matchFilterName && matchFilterSubject && matchFilterStage && matchGender;
     })
     .sort((a, b) => sort === "rating" ? b.avg_rating - a.avg_rating : a.hourly_rate - b.hourly_rate);
@@ -387,11 +387,11 @@ const SearchTeacher = () => {
           });
         }
 
-        // Filter by teacher gender (معلم/معلمة); teachers who have not set it yet stay eligible
+        // Filter by teacher gender (معلم/معلمة); teachers who have not set it are not notified
         if (selectedGender !== "all") {
           eligibleTeachers = eligibleTeachers.filter((ts: any) => {
             const g = genderByUserId[ts.teacher_profiles?.user_id];
-            return !g || g === selectedGender;
+            return g === selectedGender;
           });
         }
 

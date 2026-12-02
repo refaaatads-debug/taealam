@@ -127,8 +127,9 @@ export default function BookingRequests({ onAccepted, embedded = false }: Bookin
     ];
     const validData = (data as any[]).filter((r: any) => {
       if (rejected.has(r.id)) return false;
-      // Student requested a specific teacher gender (معلم/معلمة): hide from non-matching teachers
-      if (r.requested_gender && myGender && r.requested_gender !== myGender) return false;
+      // Student requested a specific teacher gender (معلم/معلمة): hide from non-matching teachers,
+      // including teachers who have not set their gender yet
+      if (r.requested_gender && r.requested_gender !== myGender) return false;
       if (r.expires_at && new Date(r.expires_at).getTime() <= now) return false;
       const start = new Date(r.scheduled_at).getTime();
       const end = start + Number(r.duration_minutes || 45) * 60_000;
