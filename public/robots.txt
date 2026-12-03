@@ -33,7 +33,7 @@ Disallow: /invoices
 Disallow: /subscription-details
 Disallow: /payment-success
 Disallow: /complete-profile
-Disallow: /admin-login
+Disallow: /admin-console-227604d73e9408e0e0f9a911
 Disallow: /dashboard
 
 # السماح لـ Googlebot بالصور

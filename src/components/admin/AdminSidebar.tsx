@@ -181,7 +181,7 @@ const AdminSidebar = ({ activeTab, onTabChange, badgeCounts, pendingTeachersCoun
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    navigate("/admin-login");
+    navigate("/admin-console-227604d73e9408e0e0f9a911");
   };
 
   return (
