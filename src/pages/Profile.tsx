@@ -14,6 +14,7 @@ import { motion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toggleTeacherSubjectSelection } from "@/lib/teacherSubjects";
+import { formatSaudiPhoneForProfile, isUniqueViolation } from "@/lib/phone";
 import { toast } from "sonner";
 import GoogleMapLocationPicker, { type MapLocation } from "@/components/profile/GoogleMapLocationPicker";
 
@@ -268,13 +269,21 @@ const Profile = () => {
     try {
       const { error: profileErr } = await supabase.from("profiles").update({
         full_name: fullName,
-        phone,
+        phone: formatSaudiPhoneForProfile(phone) || null,
         notify_before_session: notifyBefore,
         notify_after_session: notifyAfter,
         ...(isStudent ? { teaching_stage: studentStage || null } : {}),
         ...(isTeacher ? { gender: gender || null } : {}),
       } as any).eq("user_id", user.id);
-      if (profileErr) { console.error("[Profile] profiles update error:", profileErr); throw profileErr; }
+      if (profileErr) {
+        console.error("[Profile] profiles update error:", profileErr);
+        if (isUniqueViolation(profileErr)) {
+          toast.error("رقم الجوال مسجل في حساب آخر. استخدم رقماً مختلفاً أو تواصل مع الدعم.");
+          setSaving(false);
+          return;
+        }
+        throw profileErr;
+      }
       console.log("[Profile] profiles updated OK");
 
       if (isTeacher && teacherProfileId) {

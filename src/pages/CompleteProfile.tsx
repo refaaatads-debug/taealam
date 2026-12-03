@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
+import { formatSaudiPhoneForProfile, isUniqueViolation } from "@/lib/phone";
 
 const STAGES = [
   { value: "kindergarten", label: "رياض الأطفال" },
@@ -84,7 +85,7 @@ const CompleteProfile = () => {
       .upsert({
         user_id: user.id,
         full_name: parsed.data.full_name,
-        phone: parsed.data.phone,
+        phone: formatSaudiPhoneForProfile(parsed.data.phone),
         teaching_stage: parsed.data.teaching_stage,
       } as any, { onConflict: "user_id" })
       .select("full_name, phone, teaching_stage")
@@ -92,6 +93,11 @@ const CompleteProfile = () => {
 
     if (error) {
       setSaving(false);
+      if (isUniqueViolation(error)) {
+        setErrors({ phone: "رقم الجوال مسجل في حساب آخر" });
+        toast.error("رقم الجوال مسجل في حساب آخر. استخدم رقماً مختلفاً أو تواصل مع الدعم.");
+        return;
+      }
       toast.error(safeErrorMessage(error, "تعذر حفظ البيانات. حاول مرة أخرى."));
       return;
     }

@@ -9,6 +9,7 @@ import brandLogo from "@/assets/logo.png";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthErrorMessage, withAuthTimeout } from "@/lib/auth-timeout";
+import { formatSaudiPhoneForAuth } from "@/lib/phone";
 import { toast } from "sonner";
 import loginHero from "@/assets/login-hero.jpg";
 import TurnstileWidget from "@/components/auth/TurnstileWidget";
@@ -203,9 +204,7 @@ const Login = () => {
     }
     setLoading(true);
     try {
-      const digits = phone.replace(/\D/g, "").replace(/^0+/, "");
-      const local = digits.startsWith("966") ? digits.slice(3) : digits;
-      const formattedPhone = `+966${local}`;
+      const formattedPhone = formatSaudiPhoneForAuth(phone);
       if (!otpSent) {
         const { error } = await withAuthTimeout(supabase.auth.signInWithOtp({
           phone: formattedPhone,
