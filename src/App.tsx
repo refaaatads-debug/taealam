@@ -119,7 +119,7 @@ const App = () => (
               <Route path="/teacher-register" element={<Navigate to="/login?signup=1&role=teacher" replace />} />
               <Route path="/teacher-signup" element={<Navigate to="/login?signup=1&role=teacher" replace />} />
               <Route path="/dashboard" element={<ProtectedRoute><DashboardRedirect /></ProtectedRoute>} />
-              <Route path="/admin-console-227604d73e9408e0e0f9a911" element={<AdminLogin />} />
+              <Route path="/ajyal-control-1994" element={<AdminLogin />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/complete-profile" element={<ProtectedRoute><CompleteProfile /></ProtectedRoute>} />
