@@ -33,7 +33,7 @@ Disallow: /invoices
 Disallow: /subscription-details
 Disallow: /payment-success
 Disallow: /complete-profile
-Disallow: /admin-login
+Disallow: /ajyal-control-1994
 Disallow: /dashboard
 
 # السماح لـ Googlebot بالصور
