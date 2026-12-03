@@ -203,7 +203,9 @@ const Login = () => {
     }
     setLoading(true);
     try {
-      const formattedPhone = phone.startsWith("+") ? phone : `+966${phone.replace(/^0/, "")}`;
+      const digits = phone.replace(/\D/g, "").replace(/^0+/, "");
+      const local = digits.startsWith("966") ? digits.slice(3) : digits;
+      const formattedPhone = `+966${local}`;
       if (!otpSent) {
         const { error } = await withAuthTimeout(supabase.auth.signInWithOtp({
           phone: formattedPhone,
