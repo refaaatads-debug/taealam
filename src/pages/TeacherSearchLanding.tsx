@@ -43,7 +43,7 @@ export default function TeacherSearchLanding() {
       <SEOHead
         title="اكتشف معلّمك المناسب | أجيال المعرفة"
         description="ابدأ حسابك في أجيال المعرفة، واستكشف خيارات المعلّمين والدروس الحضورية وعن بُعد، مع سند وأدوات تساعدك على الفهم."
-        canonical="/search"
+        canonical="/teachers"
       />
       <Navbar />
       <main className="ajyal-discovery min-h-[100dvh]" dir="rtl">

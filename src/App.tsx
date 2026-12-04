@@ -19,6 +19,7 @@ import { InternalCallProvider } from "@/contexts/InternalCallContext";
 const Index = lazy(() => import("./pages/Index"));
 const Login = lazy(() => import("./pages/Login"));
 const SearchTeacherRoute = lazy(() => import("./pages/SearchTeacherRoute"));
+const TeacherSearchPublicRoute = lazy(() => import("./pages/TeacherSearchPublicRoute"));
 const StudentDashboard = lazy(() => import("./pages/StudentDashboard"));
 const TeacherDashboard = lazy(() => import("./pages/TeacherDashboard"));
 const TeacherLearningMaterials = lazy(() => import("./pages/TeacherLearningMaterials"));
@@ -124,6 +125,7 @@ const App = () => (
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/complete-profile" element={<ProtectedRoute><CompleteProfile /></ProtectedRoute>} />
               <Route path="/search" element={<SearchTeacherRoute />} />
+              <Route path="/teachers" element={<TeacherSearchPublicRoute />} />
               <Route path="/packages" element={<PublicPackages />} />
               <Route path="/pricing" element={<ProtectedRoute><StudentPricingRoute /></ProtectedRoute>} />
               <Route path="/teach-with-us" element={<TeachWithUs />} />

@@ -41,7 +41,7 @@
     {
       "name": "البحث عن معلم",
       "short_name": "البحث",
-      "url": "/search-teacher",
+      "url": "/search",
       "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
     }
   ]

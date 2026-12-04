@@ -89,7 +89,7 @@ const BottomNav = () => {
         : isTeacher
           ? [{ icon: GraduationCap, label: "حصصي", to: "/teacher" }]
           : [{ icon: BookOpen, label: "حصصي", to: "/student" }]),
-    ...(!isAdmin && !isTeacher ? [{ icon: Search, label: "البحث", to: "/search" }] : []),
+    ...(!isAdmin && !isTeacher ? [{ icon: Search, label: "البحث", to: user ? "/search" : "/teachers" }] : []),
     ...(!isAdmin ? [{ icon: Brain, label: "سند الذكي", to: "/ai-tutor" }] : []),
     { icon: User, label: "حسابي", to: "/profile" },
   ];
