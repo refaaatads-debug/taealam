@@ -15,7 +15,6 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 
 // Keep titles/descriptions in sync with each page's SEOHead props.
 const ROUTES = [
-  { path: "/pricing", title: "أسعار الحصص الخصوصية", description: "خطط أسعار مرنة للطلاب وأولياء الأمور. ابدأ بأول حصة مجانية واختر الباقة المناسبة لك." },
   { path: "/refund", title: "سياسة الاسترجاع", description: "سياسة الاسترجاع والإلغاء في منصة أجيال المعرفة." },
   { path: "/terms", title: "الشروط والأحكام", description: "شروط وأحكام استخدام منصة أجيال المعرفة." },
   { path: "/privacy", title: "سياسة الخصوصية", description: "سياسة الخصوصية في منصة أجيال المعرفة وكيف نتعامل مع بياناتك." },
