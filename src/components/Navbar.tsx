@@ -45,7 +45,7 @@ const Navbar = () => {
 
   const links = [
     ...(!isStudent && !isTeacher ? [{ label: "الرئيسية", to: "/" }] : []),
-    ...(!isAdmin && !isTeacher ? [{ label: "ابحث عن مدرس", to: "/search" }] : []),
+    ...(!isAdmin && !isTeacher ? [{ label: "ابحث عن مدرس", to: user ? "/search" : "/teachers" }] : []),
     ...(!user ? [{ label: "الباقات التعليمية", to: "/packages" }] : []),
     ...(isStudent ? [{ label: "الباقات", to: "/pricing" }] : []),
     ...(user ? [
@@ -106,7 +106,7 @@ const Navbar = () => {
         <div className="hidden items-center gap-1.5 md:flex">
           {!isAdmin && !isTeacher && (
             <Button variant="ghost" size="icon" className="rounded-xl text-[#102f50]/65 hover:bg-[#e8f1ef] hover:text-[#188779]" asChild>
-              <Link to="/search"><Search className="h-4 w-4" /></Link>
+              <Link to={user ? "/search" : "/teachers"}><Search className="h-4 w-4" /></Link>
             </Button>
           )}
           <NotificationBell />

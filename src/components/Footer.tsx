@@ -113,7 +113,7 @@ const Footer = () => {
               المنصة
             </h4>
             <ul className="flex flex-col gap-3 text-sm opacity-75">
-              <li><Link to="/search" className="hover:opacity-100 hover:text-gold transition-colors">ابحث عن مدرس</Link></li>
+              <li><Link to={user ? "/search" : "/teachers"} className="hover:opacity-100 hover:text-gold transition-colors">ابحث عن مدرس</Link></li>
               {canViewPricing ? (
                 <li><Link to="/pricing" className="hover:opacity-100 hover:text-gold transition-colors">الباقات والأسعار</Link></li>
               ) : !user ? (

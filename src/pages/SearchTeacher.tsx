@@ -432,7 +432,7 @@ const SearchTeacher = () => {
 
   return (
     <>
-      <SEOHead title="ابحث عن مدرس خصوصي | دروس رياضيات وفيزياء وانجليزي" description="ابحث بين مئات المدرسين المعتمدين في السعودية. فلتر حسب المادة والمستوى والسعر. احجز حصتك الأولى مجاناً." canonical="/search" />
+      <SEOHead title="ابحث عن مدرس خصوصي | دروس رياضيات وفيزياء وانجليزي" description="ابحث بين مئات المدرسين المعتمدين في السعودية. فلتر حسب المادة والمستوى والسعر. احجز حصتك الأولى مجاناً." canonical="/search" noIndex />
     <div className="min-h-screen flex flex-col bg-background text-[#102f50] pb-16 md:pb-0">
       <Navbar />
 
