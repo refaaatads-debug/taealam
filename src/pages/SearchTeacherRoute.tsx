@@ -17,7 +17,7 @@ const SearchTeacherRoute = () => {
 
   if (loading) return <RouteLoader />;
 
-  if (!user) return <Navigate to="/teachers" replace />;
+  if (!user) return <Navigate to="/login" replace />;
 
   if (roles.includes("admin")) return <Navigate to="/admin" replace />;
   if (roles.includes("teacher")) return <Navigate to="/teacher" replace />;
