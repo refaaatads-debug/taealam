@@ -14,6 +14,7 @@ import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { formatSaudiPhoneForProfile, isUniqueViolation, saudiLocalDigits } from "@/lib/phone";
 import { STAGE_OPTIONS, normalizeStageValue } from "@/lib/stages";
 import { confirmPhoneChange, startPhoneChangeVerification } from "@/lib/phoneVerification";
+import TeacherCompleteProfileForm, { isTeacherRecordComplete } from "@/components/teacher/TeacherCompleteProfileForm";
 
 
 const profileSchema = z.object({
@@ -39,10 +40,32 @@ const CompleteProfile = () => {
   const [code, setCode] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  const isTeacher = roles.includes("teacher") && !roles.includes("admin");
+  const [teacherCheckDone, setTeacherCheckDone] = useState(false);
+
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
       navigate("/login");
+      return;
+    }
+    // Teachers complete a different, fuller form. Skip the student prefill and
+    // redirect only when every required teacher field is already saved.
+    if (isTeacher) {
+      Promise.all([
+        supabase.from("teacher_profiles").select("*").eq("user_id", user.id).maybeSingle(),
+        supabase.from("teacher_certificates" as any).select("id", { count: "exact", head: true }).eq("teacher_id", user.id),
+      ]).then(async ([{ data: tp }, { count: certCount }]) => {
+        let subjectCount = 0;
+        if (tp) {
+          const { count } = await supabase.from("teacher_subjects").select("subject_id", { count: "exact", head: true }).eq("teacher_id", tp.id);
+          subjectCount = count || 0;
+        }
+        setTeacherCheckDone(true);
+        if (isTeacherRecordComplete(tp, subjectCount, certCount || 0)) {
+          navigate("/teacher", { replace: true });
+        }
+      }).catch(() => setTeacherCheckDone(true));
       return;
     }
     // Pre-fill from existing profile
@@ -157,6 +180,24 @@ const CompleteProfile = () => {
       <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
+    );
+  }
+
+  if (isTeacher && user) {
+    if (!teacherCheckDone) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-background">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      );
+    }
+    return (
+      <TeacherCompleteProfileForm
+        userId={user.id}
+        initialPhone={profile?.phone || ""}
+        initialFullName={profile?.full_name || ""}
+        onCompleted={() => navigate("/teacher", { replace: true })}
+      />
     );
   }
 

@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from "react-router-dom";
 import BrandLoader from "@/components/BrandLoader";
 import TeacherApprovalBlocked from "@/components/TeacherApprovalBlocked";
+import TeacherApprovalPending from "@/components/TeacherApprovalPending";
 import AccountDeletedBlocked from "@/components/AccountDeletedBlocked";
 import { useAuth } from "@/contexts/AuthContext";
 import { useState, useEffect } from "react";
@@ -114,8 +115,15 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
     return <AccountDeletedBlocked />;
   }
 
-  if (teacherApprovalStatus === "rejected" && location.pathname !== "/support") {
-    return <TeacherApprovalBlocked />;
+  if (roles.includes("teacher") && !roles.includes("admin") && location.pathname !== "/support") {
+    if (teacherApprovalStatus === "rejected") {
+      return <TeacherApprovalBlocked />;
+    }
+    // Teachers who finished their data wait for the admin decision before
+    // they can use any teacher page.
+    if (teacherApprovalStatus === "pending") {
+      return <TeacherApprovalPending />;
+    }
   }
 
   if (isBanned && location.pathname !== "/support") {
