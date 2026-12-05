@@ -2,16 +2,15 @@ import { describe, expect, it } from "vitest";
 import { toggleTeacherSubjectSelection } from "@/lib/teacherSubjects";
 
 describe("toggleTeacherSubjectSelection", () => {
-  it("keeps existing subjects when adding another", () => {
-    expect(toggleTeacherSubjectSelection(["math"], "science")).toEqual(["math", "science"]);
+  it("replaces the current subject with the new one", () => {
+    expect(toggleTeacherSubjectSelection(["math"], "science")).toEqual(["science"]);
   });
 
-  it("removes only the selected subject", () => {
-    expect(toggleTeacherSubjectSelection(["math", "science", "arabic"], "science"))
-      .toEqual(["math", "arabic"]);
-  });
-
-  it("does not add the same subject twice", () => {
+  it("clears the subject when it is selected again", () => {
     expect(toggleTeacherSubjectSelection(["math"], "math")).toEqual([]);
+  });
+
+  it("selects a subject when none is chosen", () => {
+    expect(toggleTeacherSubjectSelection([], "math")).toEqual(["math"]);
   });
 });

@@ -432,8 +432,8 @@ export default function TeacherCompleteProfileForm({ userId, initialPhone, initi
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-sm">التخصص <span className="text-destructive">*</span></Label>
-              {chipRow(subjects.map((s) => ({ key: s.id, label: s.name })), selectedSubjects, (key) => toggle(selectedSubjects, key, setSelectedSubjects), "tg-subject")}
+              <Label className="text-sm">التخصص (اختر تخصصاً واحداً) <span className="text-destructive">*</span></Label>
+              {chipRow(subjects.map((s) => ({ key: s.id, label: s.name })), selectedSubjects, (key) => setSelectedSubjects((current) => current.includes(key) ? [] : [key]), "tg-subject")}
               {fieldError("subjects")}
             </div>
 
