@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { teacherMissingFields } from "@/lib/teacherCompleteness";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -193,6 +194,17 @@ const AdminTeacherProfile = () => {
     } finally { setAiLoading(false); }
   };
 
+  const [approveConfirm, setApproveConfirm] = useState<string[] | null>(null);
+
+  // Warn, never hard-block: approving with missing fields is still possible.
+  const requestToggleApproval = () => {
+    if (!data?.teacher) return;
+    if (data.teacher.is_approved) { void toggleApproval(); return; }
+    const missing = teacherMissingFields(data.teacher, data.profile, data.subjects.length, data.certificates.length);
+    if (missing.length === 0) { void toggleApproval(); return; }
+    setApproveConfirm(missing);
+  };
+
   const toggleApproval = async () => {
     if (!data?.teacher) return;
     const next = !data.teacher.is_approved;
@@ -273,7 +285,7 @@ const AdminTeacherProfile = () => {
                 userName={p.full_name}
                 onSent={() => { setActiveTab("support"); void loadTeacher(); }}
               />
-              <Button size="sm" variant={t.is_approved ? "outline" : "default"} onClick={toggleApproval} className="gap-1">
+              <Button size="sm" variant={t.is_approved ? "outline" : "default"} onClick={requestToggleApproval} className="gap-1">
                 {t.is_approved ? <><XCircle className="h-4 w-4" />إلغاء الاعتماد</> : <><CheckCircle2 className="h-4 w-4" />اعتماد المعلم</>}
               </Button>
             </div>
@@ -624,6 +636,24 @@ const AdminTeacherProfile = () => {
           </div>
         </Tabs>
       </div>
+      {approveConfirm ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" dir="rtl">
+          <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow-lg space-y-4">
+            <h3 className="text-base font-black text-foreground">بيانات المعلم غير مكتملة</h3>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              هذا المعلم لم يكمل: {approveConfirm.join("، ")}. اعتماده الآن يعرضه للطلاب بهذه البيانات الناقصة.
+            </p>
+            <div className="flex gap-2">
+              <Button className="flex-1 rounded-xl" onClick={() => { setApproveConfirm(null); void toggleApproval(); }}>
+                اعتماد رغم النقص
+              </Button>
+              <Button variant="outline" className="flex-1 rounded-xl" onClick={() => setApproveConfirm(null)}>
+                تراجع
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 };

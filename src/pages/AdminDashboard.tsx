@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
+import { teacherMissingFields } from "@/lib/teacherCompleteness";
 import {
   Users, BookOpen, DollarSign, TrendingUp, Search,
   CheckCircle, XCircle, Shield, BarChart3, Clock,
@@ -451,7 +452,7 @@ const AdminDashboard = () => {
         if (userIds.length > 0) {
           const tpIds = pendingRaw.map(t => t.id);
           const [{ data: profiles }, { data: subjects }, { data: certs }] = await Promise.all([
-            supabase.from("profiles").select("user_id, full_name, avatar_url, phone").in("user_id", userIds),
+            (supabase as any).from("profiles").select("user_id, full_name, avatar_url, phone, gender").in("user_id", userIds),
             supabase.from("teacher_subjects").select("teacher_id, subjects(name)").in("teacher_id", tpIds),
             supabase.from("teacher_certificates" as any).select("*").in("teacher_id", userIds),
           ]);
@@ -749,6 +750,15 @@ const timeAgo = (iso: string) => {
 };
 
 const TeachersContent = ({ teachers, teacherDateFrom, teacherDateTo, setTeacherDateFrom, setTeacherDateTo, approveTeacher, rejectTeacher, openTeacherSupport }: any) => {
+  const [approveConfirm, setApproveConfirm] = useState<{ teacherId: string; name: string; missing: string[] } | null>(null);
+  // Warn, never hard-block: incomplete teachers can still be approved deliberately.
+  const requestApproveTeacher = (t: any) => {
+    const subjects = Array.isArray(t.subjects) ? t.subjects : [];
+    const certificates = Array.isArray(t.certificates) ? t.certificates : [];
+    const missing = teacherMissingFields(t, t.profile, subjects.length, certificates.length);
+    if (missing.length === 0) { void approveTeacher(t.id); return; }
+    setApproveConfirm({ teacherId: t.id, name: t.profile?.full_name || "بدون اسم", missing });
+  };
   const [teacherSearch, setTeacherSearch] = useState("");
   const visibleTeachers = teachers.filter((teacher: any) => !teacherSearch || (teacher.profile?.full_name || "").toLowerCase().includes(teacherSearch.toLowerCase()) || (teacher.profile?.phone || "").includes(teacherSearch));
   const [expandedTeacherIds, setExpandedTeacherIds] = useState<string[]>([]);
@@ -812,6 +822,14 @@ const TeachersContent = ({ teachers, teacherDateFrom, teacherDateTo, setTeacherD
                   <span className="max-w-40 truncate rounded-full bg-muted px-2 py-1 text-muted-foreground">
                     {stages.length > 0 ? stages.join(" / ") : "المراحل غير محددة"}
                   </span>
+                  {(() => {
+                    const missing = teacherMissingFields(t, t.profile, subjects.length, certificates.length);
+                    return missing.length > 0 ? (
+                      <span className="rounded-full bg-amber-500/15 px-2 py-1 text-amber-600" title={missing.join("، ")}>
+                        ينقصه: {missing.join("، ")}
+                      </span>
+                    ) : null;
+                  })()}
                   <span className="text-muted-foreground">{new Date(t.created_at).toLocaleDateString("ar-SA")}</span>
                 </div>
 
@@ -820,7 +838,7 @@ const TeachersContent = ({ teachers, teacherDateFrom, teacherDateTo, setTeacherD
                     <MessageSquare className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">مراسلة</span>
                   </Button>
-                  <Button size="sm" className="h-8 rounded-lg bg-success hover:bg-success/90 text-success-foreground gap-1 px-2 text-xs" onClick={() => approveTeacher(t.id)}>
+                  <Button size="sm" className="h-8 rounded-lg bg-success hover:bg-success/90 text-success-foreground gap-1 px-2 text-xs" onClick={() => requestApproveTeacher(t)}>
                     <CheckCircle className="h-3.5 w-3.5" />
                     موافقة
                   </Button>
@@ -866,6 +884,24 @@ const TeachersContent = ({ teachers, teacherDateFrom, teacherDateTo, setTeacherD
         </div>
       )}
     </CardContent>
+      {approveConfirm ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" dir="rtl">
+          <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow-lg space-y-4">
+            <h3 className="text-base font-black text-foreground">بيانات المعلم غير مكتملة</h3>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              المعلم {approveConfirm.name} لم يكمل: {approveConfirm.missing.join("، ")}. اعتماده الآن يعرضه للطلاب بهذه البيانات الناقصة.
+            </p>
+            <div className="flex gap-2">
+              <Button className="flex-1 rounded-xl bg-success hover:bg-success/90 text-success-foreground" onClick={() => { const id = approveConfirm.teacherId; setApproveConfirm(null); void approveTeacher(id); }}>
+                اعتماد رغم النقص
+              </Button>
+              <Button variant="outline" className="flex-1 rounded-xl" onClick={() => setApproveConfirm(null)}>
+                تراجع
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </Card>
   );
 };
