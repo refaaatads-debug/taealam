@@ -11,8 +11,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
-import { formatSaudiPhoneForProfile, isUniqueViolation } from "@/lib/phone";
+import { formatSaudiPhoneForProfile, isUniqueViolation, saudiLocalDigits } from "@/lib/phone";
 import { STAGE_OPTIONS, normalizeStageValue } from "@/lib/stages";
+import { confirmPhoneChange, startPhoneChangeVerification } from "@/lib/phoneVerification";
 
 
 const profileSchema = z.object({
@@ -33,6 +34,9 @@ const CompleteProfile = () => {
   const [saving, setSaving] = useState(false);
   // Phone signup already verified this number (saved to the profile at account creation), so don't ask for it again.
   const [phoneLocked, setPhoneLocked] = useState(false);
+  // Set after updateUser(): the code step shown until the new number verifies.
+  const [pendingVerify, setPendingVerify] = useState<{ full_name: string; phone: string; teaching_stage: string } | null>(null);
+  const [code, setCode] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -61,6 +65,43 @@ const CompleteProfile = () => {
     });
   }, [user, profile, authLoading, navigate, redirect]);
 
+  const persistProfile = async (values: { full_name: string; phone: string; teaching_stage: string }): Promise<boolean> => {
+    if (!user) return false;
+    const { data: updated, error } = await supabase
+      .from("profiles")
+      .upsert({
+        user_id: user.id,
+        full_name: values.full_name,
+        phone: formatSaudiPhoneForProfile(values.phone),
+        teaching_stage: values.teaching_stage,
+      } as any, { onConflict: "user_id" })
+      .select("full_name, phone, teaching_stage")
+      .maybeSingle();
+
+    if (error) {
+      if (isUniqueViolation(error)) {
+        setErrors({ phone: "رقم الجوال مسجل في حساب آخر" });
+        toast.error("رقم الجوال مسجل في حساب آخر. استخدم رقماً مختلفاً أو تواصل مع الدعم.");
+        return false;
+      }
+      toast.error(safeErrorMessage(error, "تعذر حفظ البيانات. حاول مرة أخرى."));
+      return false;
+    }
+
+    // Verify the data was actually persisted
+    if (!updated || !(updated as any).teaching_stage) {
+      toast.error("لم يتم حفظ البيانات. أعد المحاولة.");
+      return false;
+    }
+
+    // Refresh AuthContext profile so dashboards see the new data immediately
+    try { await refreshProfile(); } catch {}
+
+    toast.success("تم استكمال بياناتك بنجاح! 🎉");
+    setTimeout(() => navigate(redirect, { replace: true }), 400);
+    return true;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
@@ -76,42 +117,39 @@ const CompleteProfile = () => {
 
     if (!user) return;
     setSaving(true);
-
-    const { data: updated, error } = await supabase
-      .from("profiles")
-      .upsert({
-        user_id: user.id,
-        full_name: parsed.data.full_name,
-        phone: formatSaudiPhoneForProfile(parsed.data.phone),
-        teaching_stage: parsed.data.teaching_stage,
-      } as any, { onConflict: "user_id" })
-      .select("full_name, phone, teaching_stage")
-      .maybeSingle();
-
-    if (error) {
-      setSaving(false);
-      if (isUniqueViolation(error)) {
-        setErrors({ phone: "رقم الجوال مسجل في حساب آخر" });
-        toast.error("رقم الجوال مسجل في حساب آخر. استخدم رقماً مختلفاً أو تواصل مع الدعم.");
-        return;
+    try {
+      // The phone must prove itself by SMS code before it is saved, so the
+      // verified number becomes the account's login phone.
+      const values = parsed.data as { full_name: string; phone: string; teaching_stage: string };
+      const newLocal = saudiLocalDigits(values.phone);
+      if (newLocal) {
+        const result = await startPhoneChangeVerification(newLocal);
+        if (result === "started") {
+          setCode("");
+          setPendingVerify({ full_name: values.full_name, phone: newLocal, teaching_stage: values.teaching_stage });
+          return;
+        }
       }
-      toast.error(safeErrorMessage(error, "تعذر حفظ البيانات. حاول مرة أخرى."));
-      return;
-    }
-
-    // Verify the data was actually persisted
-    if (!updated || !(updated as any).teaching_stage) {
+      await persistProfile(values);
+    } catch (err: any) {
+      setErrors({ phone: err?.message || "تعذر إرسال الرمز. حاول مرة أخرى." });
+    } finally {
       setSaving(false);
-      toast.error("لم يتم حفظ البيانات. أعد المحاولة.");
-      return;
     }
+  };
 
-    // Refresh AuthContext profile so dashboards see the new data immediately
-    try { await refreshProfile(); } catch {}
-
-    setSaving(false);
-    toast.success("تم استكمال بياناتك بنجاح! 🎉");
-    setTimeout(() => navigate(redirect, { replace: true }), 400);
+  const handleConfirmCode = async () => {
+    if (!pendingVerify || saving) return;
+    setSaving(true);
+    try {
+      await confirmPhoneChange(pendingVerify.phone, code);
+      const ok = await persistProfile(pendingVerify);
+      if (ok) setPendingVerify(null);
+    } catch (err: any) {
+      toast.error(err?.message || "تعذر التحقق من الرمز. حاول مرة أخرى.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (authLoading) {
@@ -135,6 +173,29 @@ const CompleteProfile = () => {
           </p>
         </CardHeader>
         <CardContent>
+          {pendingVerify ? (
+            <div className="space-y-4">
+              <div className="text-center space-y-2">
+                <p className="text-sm font-bold">أدخل رمز التحقق</p>
+                <p className="text-xs text-muted-foreground">أرسلنا رمزًا برسالة نصية إلى الرقم <span dir="ltr">+966 {pendingVerify.phone}</span></p>
+              </div>
+              <Input
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="••••••"
+                className="h-12 rounded-lg text-center text-lg tracking-[0.5em]"
+                dir="ltr"
+                maxLength={6}
+              />
+              <Button onClick={() => void handleConfirmCode()} disabled={saving || code.length < 4} className="w-full rounded-lg gap-2">
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                تأكيد الرقم والمتابعة
+              </Button>
+              <button type="button" onClick={() => { setPendingVerify(null); setCode(""); }} className="w-full text-center text-[11px] font-bold text-muted-foreground hover:underline">
+                تغيير الرقم
+              </button>
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="full_name" className="flex items-center gap-1.5 text-sm">
@@ -201,6 +262,7 @@ const CompleteProfile = () => {
               يمكنك تعديل هذه البيانات لاحقاً من صفحة الملف الشخصي
             </p>
           </form>
+          )}
         </CardContent>
       </Card>
     </div>
