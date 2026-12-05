@@ -37,6 +37,8 @@ const CompleteProfile = () => {
   const [phone, setPhone] = useState("");
   const [stage, setStage] = useState("");
   const [saving, setSaving] = useState(false);
+  // Phone signup already verified this number (saved to the profile at account creation), so don't ask for it again.
+  const [phoneLocked, setPhoneLocked] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -49,12 +51,13 @@ const CompleteProfile = () => {
     if (profile) {
       setFullName(profile.full_name || "");
       setPhone(profile.phone || "");
+      if (profile.phone) setPhoneLocked(true);
     }
     // Fetch stage if exists
     supabase.from("profiles").select("teaching_stage, full_name, phone").eq("user_id", user.id).maybeSingle().then(({ data }) => {
       if (data) {
         if (data.full_name) setFullName(data.full_name);
-        if (data.phone) setPhone(data.phone);
+        if (data.phone) { setPhone(data.phone); setPhoneLocked(true); }
         if ((data as any).teaching_stage) setStage((data as any).teaching_stage);
         // If already complete, redirect away
         if (data.full_name && data.phone && (data as any).teaching_stage) {
@@ -168,7 +171,12 @@ const CompleteProfile = () => {
                 className="rounded-lg"
                 dir="ltr"
                 maxLength={20}
+                readOnly={phoneLocked}
+                disabled={phoneLocked}
               />
+              {phoneLocked && (
+                <p className="text-xs text-muted-foreground">سجّلت بهذا الرقم وتم التحقق منه</p>
+              )}
               {errors.phone && <p className="text-xs text-destructive">{errors.phone}</p>}
             </div>
 
