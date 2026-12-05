@@ -14,7 +14,8 @@ import { motion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toggleTeacherSubjectSelection } from "@/lib/teacherSubjects";
-import { formatSaudiPhoneForProfile, isUniqueViolation } from "@/lib/phone";
+import { formatSaudiPhoneForProfile, isUniqueViolation, saudiLocalDigits } from "@/lib/phone";
+import { confirmPhoneChange, startPhoneChangeVerification } from "@/lib/phoneVerification";
 import { toast } from "sonner";
 import GoogleMapLocationPicker, { type MapLocation } from "@/components/profile/GoogleMapLocationPicker";
 
@@ -27,6 +28,10 @@ const Profile = () => {
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [savedPhone, setSavedPhone] = useState("");
+  const [phoneVerify, setPhoneVerify] = useState<string | null>(null);
+  const [phoneCode, setPhoneCode] = useState("");
+  const [phoneVerifying, setPhoneVerifying] = useState(false);
   const [studentStage, setStudentStage] = useState("");
   const [gender, setGender] = useState("");
   const [notifyBefore, setNotifyBefore] = useState(true);
@@ -103,6 +108,7 @@ const Profile = () => {
     if (profile) {
       setFullName(profile.full_name || "");
       setPhone(profile.phone || "");
+      setSavedPhone(profile.phone || "");
     }
   }, [profile]);
 
@@ -258,18 +264,42 @@ const Profile = () => {
     setTeacherSubjects((current) => toggleTeacherSubjectSelection(current, subjectId));
   };
 
+  const handleConfirmPhoneCode = async (code: string) => {
+    if (!user || !phoneVerify || phoneVerifying) return;
+    setPhoneVerifying(true);
+    try {
+      await confirmPhoneChange(phoneVerify, code);
+      const stored = formatSaudiPhoneForProfile(phoneVerify);
+      const { error } = await supabase.from("profiles").update({ phone: stored } as any).eq("user_id", user.id);
+      if (error) throw error;
+      setSavedPhone(stored);
+      setPhoneVerify(null);
+      setPhoneCode("");
+      toast.success("تم تأكيد الرقم. أصبح رقم تسجيل الدخول لحسابك.");
+      await refreshProfile();
+    } catch (err: any) {
+      toast.error(err?.message || "تعذر التحقق من الرمز. حاول مرة أخرى.");
+    } finally {
+      setPhoneVerifying(false);
+    }
+  };
+
   const handleSaveProfile = async () => {
     if (!user) return;
     if (isTeacher && !gender) {
       toast.error("اختر: معلم أم معلمة");
       return;
     }
+    // A phone the account does not already use must prove itself by SMS code
+    // before it is saved, so the verified number becomes the login phone.
+    const pendingLocal = saudiLocalDigits(phone);
+    const phoneChanged = !!pendingLocal && pendingLocal !== saudiLocalDigits(savedPhone);
     setSaving(true);
     console.log("[Profile] Saving... user:", user.id, "isTeacher:", isTeacher, "teacherProfileId:", teacherProfileId);
     try {
       const { error: profileErr } = await supabase.from("profiles").update({
         full_name: fullName,
-        phone: formatSaudiPhoneForProfile(phone) || null,
+        phone: phoneChanged ? (formatSaudiPhoneForProfile(savedPhone) || null) : (formatSaudiPhoneForProfile(phone) || null),
         notify_before_session: notifyBefore,
         notify_after_session: notifyAfter,
         ...(isStudent ? { teaching_stage: studentStage || null } : {}),
@@ -340,6 +370,20 @@ const Profile = () => {
         toast.warning("لم يتم العثور على ملف المعلم — تواصل مع الدعم");
       }
 
+      if (phoneChanged) {
+        const result = await startPhoneChangeVerification(pendingLocal);
+        if (result === "started") {
+          setPhoneCode("");
+          setPhoneVerify(pendingLocal);
+          toast.success("تم حفظ التغييرات. أدخل الرمز المرسل إلى رقمك الجديد لتأكيده.");
+          await refreshProfile();
+          return;
+        }
+        // The auth account already uses this number; write it through now.
+        const { error: phoneErr } = await supabase.from("profiles").update({ phone: formatSaudiPhoneForProfile(pendingLocal) } as any).eq("user_id", user.id);
+        if (phoneErr) throw phoneErr;
+        setSavedPhone(formatSaudiPhoneForProfile(pendingLocal));
+      }
       toast.success("تم حفظ التغييرات بنجاح");
       await refreshProfile();
     } catch (err: any) {
@@ -465,6 +509,19 @@ const Profile = () => {
                 <Label className="text-xs font-bold text-muted-foreground">رقم الجوال</Label>
                 <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="966 5X XXX XXXX" className="mt-1.5 h-11 text-right rounded-xl bg-muted/30 border-border/50" dir="ltr" />
               </div>
+              {phoneVerify && (
+                <div className="rounded-xl border border-emerald-600/30 bg-emerald-50 p-3 space-y-2">
+                  <p className="text-sm font-bold">أدخل رمز التحقق</p>
+                  <p className="text-xs text-muted-foreground">أرسلنا رمزًا برسالة نصية إلى الرقم <span dir="ltr">+966 {phoneVerify}</span></p>
+                  <div className="flex gap-2">
+                    <Input value={phoneCode} onChange={(e) => setPhoneCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="••••••" className="h-11 text-center rounded-xl bg-white" dir="ltr" maxLength={6} />
+                    <Button type="button" disabled={phoneVerifying || phoneCode.length < 4} onClick={() => void handleConfirmPhoneCode(phoneCode)} className="h-11 rounded-xl">
+                      {phoneVerifying ? "جارٍ التحقق..." : "تأكيد الرقم"}
+                    </Button>
+                  </div>
+                  <button type="button" onClick={() => { setPhoneVerify(null); setPhoneCode(""); }} className="text-xs font-bold text-muted-foreground hover:underline">إلغاء تغيير الرقم</button>
+                </div>
+              )}
               {isTeacher && (
                 <div>
                   <Label className="text-xs font-bold text-muted-foreground">معلم / معلمة</Label>
