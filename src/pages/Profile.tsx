@@ -676,7 +676,7 @@ const Profile = () => {
                     </div>
                     <div>
                       <Label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5 mb-2">
-                        <Star className="h-3.5 w-3.5" /> المواد التي تدرّسها (يمكن اختيار أكثر من مادة)
+                        <Star className="h-3.5 w-3.5" /> التخصص (اختر تخصصاً واحداً)
                       </Label>
                       <div className="flex flex-wrap gap-2">
                         {allSubjects.map(s => {
