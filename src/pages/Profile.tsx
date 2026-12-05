@@ -15,6 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toggleTeacherSubjectSelection } from "@/lib/teacherSubjects";
 import { formatSaudiPhoneForProfile, isUniqueViolation } from "@/lib/phone";
+import { STAGE_OPTIONS, normalizeStageValue } from "@/lib/stages";
 import { toast } from "sonner";
 import GoogleMapLocationPicker, { type MapLocation } from "@/components/profile/GoogleMapLocationPicker";
 
@@ -135,7 +136,7 @@ const Profile = () => {
         if (data) {
           setNotifyBefore(data.notify_before_session ?? true);
           setNotifyAfter(data.notify_after_session ?? true);
-          setStudentStage((data as any).teaching_stage || "");
+          setStudentStage(normalizeStageValue((data as any).teaching_stage));
           setGender((data as any).gender || "");
         }
       });
@@ -489,11 +490,9 @@ const Profile = () => {
                       <SelectValue placeholder="اختر مرحلتك الدراسية" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="kindergarten">رياض الأطفال</SelectItem>
-                      <SelectItem value="primary">ابتدائي</SelectItem>
-                      <SelectItem value="middle">متوسط / إعدادي</SelectItem>
-                      <SelectItem value="high_school">ثانوي</SelectItem>
-                      <SelectItem value="university">جامعي</SelectItem>
+                      {STAGE_OPTIONS.map((s) => (
+                        <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>

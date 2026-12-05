@@ -12,14 +12,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { formatSaudiPhoneForProfile, isUniqueViolation } from "@/lib/phone";
+import { STAGE_OPTIONS, normalizeStageValue } from "@/lib/stages";
 
-const STAGES = [
-  { value: "kindergarten", label: "رياض الأطفال" },
-  { value: "primary", label: "ابتدائي" },
-  { value: "middle", label: "متوسط / إعدادي" },
-  { value: "high_school", label: "ثانوي" },
-  { value: "university", label: "جامعي" },
-];
 
 const profileSchema = z.object({
   full_name: z.string().trim().min(2, { message: "الاسم يجب أن يكون حرفين على الأقل" }).max(100, { message: "الاسم طويل جداً" }),
@@ -55,7 +49,7 @@ const CompleteProfile = () => {
       if (data) {
         if (data.full_name) setFullName(data.full_name);
         if (data.phone) setPhone(data.phone);
-        if ((data as any).teaching_stage) setStage((data as any).teaching_stage);
+        if ((data as any).teaching_stage) setStage(normalizeStageValue((data as any).teaching_stage));
         // If already complete, redirect away
         if (data.full_name && data.phone && (data as any).teaching_stage) {
           navigate(redirect, { replace: true });
@@ -182,7 +176,7 @@ const CompleteProfile = () => {
                   <SelectValue placeholder="اختر مرحلتك الدراسية" />
                 </SelectTrigger>
                 <SelectContent>
-                  {STAGES.map((s) => (
+                  {STAGE_OPTIONS.map((s) => (
                     <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
                   ))}
                 </SelectContent>
