@@ -19,6 +19,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import SiteSettingsTab from "@/components/admin/SiteSettingsTab";
+import AdminCommunityTab from "@/components/admin/AdminCommunityTab";
 import FeaturedTeachersTab from "@/components/admin/FeaturedTeachersTab";
 import TeacherPromotionsTab from "@/components/admin/TeacherPromotionsTab";
 import TeacherQualityTab from "@/components/admin/TeacherQualityTab";
@@ -608,6 +609,7 @@ const AdminDashboard = () => {
     ai_audit: "manage_ai_audit",
     ai_models: "manage_ai_models",
     site: "manage_content",
+    community: "manage_content",
     support: "customer_support",
     admin_notifications: "manage_notifications",
     domain_ssl: "manage_domain_ssl",
@@ -644,6 +646,7 @@ const AdminDashboard = () => {
       case "sessions_status": return <SessionsStatusTab />;
       case "violations": return <ViolationsTab violations={filteredViolations} setViolations={setViolations} user={user} searchQuery={violationSearchQuery} setSearchQuery={setViolationSearchQuery} statusFilter={violationStatusFilter} setStatusFilter={setViolationStatusFilter} dateFrom={violationDateFrom} dateTo={violationDateTo} setDateFrom={setViolationDateFrom} setDateTo={setViolationDateTo} />;
       case "plans": return <PlansManagementTab />;
+      case "community": return <AdminCommunityTab />;
       case "coupons": return <CouponsManagementTab />;
       case "teacher_performance": return <TeacherPerformanceTab />;
       case "withdrawals": return <WithdrawalRequestsTab />;
