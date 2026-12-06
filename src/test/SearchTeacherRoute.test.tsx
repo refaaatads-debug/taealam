@@ -19,10 +19,6 @@ vi.mock("@/components/ProtectedRoute", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("@/pages/TeacherSearchLanding", () => ({
-  default: () => <main>public discovery landing</main>,
-}));
-
 vi.mock("@/pages/SearchTeacher", () => ({
   default: () => <main>registered student search</main>,
 }));
@@ -32,6 +28,7 @@ function renderSearchRoute() {
     <MemoryRouter initialEntries={["/search"]}>
       <Routes>
         <Route path="/search" element={<SearchTeacherRoute />} />
+        <Route path="/login" element={<div>login gate</div>} />
         <Route path="/admin" element={<div>admin dashboard</div>} />
         <Route path="/teacher" element={<div>teacher dashboard</div>} />
         <Route path="/parent" element={<div>parent dashboard</div>} />
@@ -46,10 +43,10 @@ describe("SearchTeacherRoute", () => {
     authState.current = { user: null, loading: false, roles: [] };
   });
 
-  it("shows the public introduction to visitors without mounting search", async () => {
+  it("sends visitors to the login gate without mounting search", async () => {
     renderSearchRoute();
 
-    expect(await screen.findByText("public discovery landing")).toBeInTheDocument();
+    expect(await screen.findByText("login gate")).toBeInTheDocument();
     expect(screen.queryByText("registered student search")).not.toBeInTheDocument();
   });
 
@@ -63,7 +60,7 @@ describe("SearchTeacherRoute", () => {
     renderSearchRoute();
 
     expect(await screen.findByText("registered student search")).toBeInTheDocument();
-    expect(screen.queryByText("public discovery landing")).not.toBeInTheDocument();
+    expect(screen.queryByText("login gate")).not.toBeInTheDocument();
   });
 
   it("redirects other account roles away from teacher search", async () => {
