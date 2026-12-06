@@ -58,7 +58,7 @@ jobs:
           script: |
             set -eu
             backup_dir="/root/backups/ajyal-predeploy-${{ github.sha }}"
-            web_root="/var/www/html"
+            web_root="/var/www/app"
             functions_root="/root/taealam/supabase_setup/docker/volumes/functions"
             db_container="$(docker ps --filter name=supabase-db --format '{{.Names}}' | head -n 1)"
 
@@ -70,7 +70,7 @@ jobs:
             docker exec -u postgres "$db_container" pg_dump -U postgres -d postgres -Fc --no-owner --no-acl > "$backup_dir/postgres.dump"
             test -s "$backup_dir/postgres.dump"
             docker exec -i -u postgres "$db_container" pg_restore --list < "$backup_dir/postgres.dump" >/dev/null
-            tar -czf "$backup_dir/web-root.tar.gz" -C /var/www html
+            tar -czf "$backup_dir/web-root.tar.gz" -C /var/www app
             tar -czf "$backup_dir/edge-functions.tar.gz" -C /root/taealam/supabase_setup/docker/volumes functions
             cp -a /root/deploy-ajyal.sh "$backup_dir/deploy-ajyal.sh"
             cat > "$backup_dir/restore.sh" <<EOF
@@ -950,13 +950,14 @@ jobs:
             if [ "$security_functions_changed" = true ]; then
               docker restart supabase-edge-functions
             fi
+            rsync -a --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r "$staging/dist/" /var/www/app/
             rsync -a --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r "$staging/dist/" /var/www/html/
             # Expire old hashed assets only after a grace window; the active
             # app/Agora connections are not restarted during this deployment.
-            find /var/www/html/assets -type f -mmin +1440 -delete
-            chmod 755 /var/www/html
-            runuser -u www-data -- test -r /var/www/html/index.html
-            runuser -u www-data -- test -r /var/www/html/assets/$(find /var/www/html/assets -maxdepth 1 -type f -name '*.js' -printf '%f\n' | head -n 1)
+            find /var/www/app/assets -type f -mmin +1440 -delete
+            chmod 755 /var/www/app
+            runuser -u www-data -- test -r /var/www/app/index.html
+            runuser -u www-data -- test -r /var/www/app/assets/$(find /var/www/app/assets -maxdepth 1 -type f -name '*.js' -printf '%f\n' | head -n 1)
             systemctl reload nginx
             live_policy="$(curl -kfsSI --max-time 15 --resolve 'ajyalalmaerifa.com:443:127.0.0.1' https://ajyalalmaerifa.com/ | awk 'tolower($1) == "permissions-policy:" { print tolower($0) }' || true)"
             if [[ "$live_policy" != *"geolocation=(self)"* ]]; then
