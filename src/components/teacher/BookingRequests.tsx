@@ -316,73 +316,37 @@ export default function BookingRequests({ onAccepted, embedded = false }: Bookin
 
     setAccepting(group.key);
     try {
-      let acceptedRequests: BookingRequest[] = [];
-
+      // Atomic claim + booking creation in ONE DB transaction: either the
+      // request(s) are accepted AND the booking(s) exist, or neither happens
+      // and the request stays open so the teacher can retry. No half state.
+      let createdBookings: { id: string }[] = [];
       if (group.group_id) {
-        // Atomic group accept
-        const { data, error } = await supabase.rpc("accept_booking_group" as any, {
+        const { data, error } = await supabase.rpc("accept_booking_group_atomic" as any, {
           _group_id: group.group_id,
           _teacher_id: user.id,
+          _subscription_id: preSub?.id ?? null,
         });
         if (error) throw error;
-        acceptedRequests = (data as any[]) || [];
-        if (acceptedRequests.length === 0) {
-          toast.info("تم قبول هذا الطلب من معلم آخر بالفعل");
-          fetchRequests();
-          setAccepting(null);
-          return;
-        }
+        createdBookings = (data as any[]) || [];
       } else {
-        // Single request accept (legacy)
         const r = group.items[0];
-        const { data: ok, error } = await supabase.rpc("accept_booking_request" as any, {
+        const { data, error } = await supabase.rpc("accept_booking_request_atomic" as any, {
           _request_id: r.id,
           _teacher_id: user.id,
+          _subscription_id: preSub?.id ?? null,
         });
         if (error) throw error;
-        if (!ok) {
-          toast.info("تم قبول هذا الطلب من معلم آخر بالفعل");
-          fetchRequests();
-          setAccepting(null);
-          return;
-        }
-        acceptedRequests = [r];
+        createdBookings = (data as any[]) || [];
       }
-
-      // Active plan (already checked before the claim; read again in case it changed).
-      const activeSub = (await findStudentActiveSub(group.student_id)) ?? preSub;
-
-      // Block acceptance if student has no active subscription with enough balance
-      if (!activeSub) {
-        toast.error(`لا يمكن قبول طلب ${group.student_name}`, {
-          description: "الطالب لا يمتلك باقة نشطة أو رصيده أقل من 15 دقيقة. لا يمكن تأكيد الحصة.",
-          duration: 6000,
-        });
+      if (createdBookings.length === 0) {
+        toast.info("تم قبول هذا الطلب من معلم آخر بالفعل");
+        fetchRequests();
         setAccepting(null);
         return;
       }
 
-      // Bulk insert bookings
-      const bookingsPayload = acceptedRequests.map(r => ({
-        student_id: r.student_id,
-        teacher_id: user.id,
-        subject_id: r.subject_id,
-        scheduled_at: r.scheduled_at,
-        duration_minutes: r.duration_minutes,
-        status: "confirmed" as const,
-        used_subscription: !!activeSub,
-        subscription_id: activeSub?.id || null,
-      }));
-
-      const { data: createdBookings, error: bookingError } = await supabase
-        .from("bookings")
-        .insert(bookingsPayload)
-        .select("id");
-
-      if (bookingError) throw bookingError;
-
       // Notify student once for the whole group
-      const count = acceptedRequests.length;
+      const count = createdBookings.length;
       await supabase.from("notifications").insert({
         user_id: group.student_id,
         ...notificationTemplates.bookingConfirmed({
