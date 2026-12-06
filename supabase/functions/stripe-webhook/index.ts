@@ -1,6 +1,25 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0?bundle";
+import { issueInvoicePdf } from "../_shared/invoice-pdf.ts";
+
+// Generates and stores the invoice PDF, then saves its URL on the row.
+// Failures are logged but never thrown: the payment already succeeded and
+// the invoice row exists, so a PDF hiccup must not fail the webhook.
+// deno-lint-ignore no-explicit-any
+async function attachInvoicePdf(adminClient: any, invoiceId: string): Promise<void> {
+  try {
+    const pdfUrl = await issueInvoicePdf(adminClient, invoiceId);
+    if (!pdfUrl) console.error("Invoice PDF: no public URL for", invoiceId);
+  } catch (e) {
+    console.error("Invoice PDF generation failed:", e);
+    await adminClient.from("system_logs").insert({
+      level: "error", source: "stripe-webhook",
+      message: "Invoice PDF generation failed",
+      metadata: { invoice_id: invoiceId, error: String(e) },
+    });
+  }
+}
 
 serve(async (req) => {
   let adminClient: ReturnType<typeof createClient> | null = null;
@@ -320,6 +339,7 @@ serve(async (req) => {
             await adminClient.from("invoices")
               .update({ qr_code: btoa(unescape(encodeURIComponent(qrPayload))) })
               .eq("id", invRow.id);
+            await attachInvoicePdf(adminClient, invRow.id);
           }
         } catch (e) {
           console.error("Failed to issue invoice:", e);
@@ -429,6 +449,7 @@ serve(async (req) => {
               await adminClient.from("invoices")
                 .update({ qr_code: btoa(unescape(encodeURIComponent(qrPayload))) })
                 .eq("id", invRow2.id);
+              await attachInvoicePdf(adminClient, invRow2.id);
             }
           } catch (e) {
             console.error("Failed to issue renewal invoice:", e);

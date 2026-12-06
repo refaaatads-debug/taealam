@@ -942,6 +942,7 @@ export type Database = {
           metadata: Json
           net_amount: number
           payment_record_id: string | null
+          pdf_url: string | null
           plan_id: string | null
           qr_code: string | null
           stripe_session_id: string | null
@@ -965,6 +966,7 @@ export type Database = {
           metadata?: Json
           net_amount?: number
           payment_record_id?: string | null
+          pdf_url?: string | null
           plan_id?: string | null
           qr_code?: string | null
           stripe_session_id?: string | null
@@ -988,6 +990,7 @@ export type Database = {
           metadata?: Json
           net_amount?: number
           payment_record_id?: string | null
+          pdf_url?: string | null
           plan_id?: string | null
           qr_code?: string | null
           stripe_session_id?: string | null
