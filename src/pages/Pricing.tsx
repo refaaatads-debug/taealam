@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
+import { MOYASAR_ENABLED } from "@/lib/moyasar";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 
 const tierIcons: Record<string, typeof Star> = { free: Gift, basic: Star, standard: Sparkles, premium: Crown };
@@ -94,7 +95,7 @@ const Pricing = () => {
   }, [user?.id]);
 
   const handleSubscribe = async (plan: any) => {
-    if (plan.price > 0) {
+    if (plan.price > 0 && !MOYASAR_ENABLED) {
       toast.info(PAYMENTS_UNAVAILABLE_MSG);
       return;
     }
@@ -115,6 +116,12 @@ const Pricing = () => {
 
     if (plan.price <= 0 && freeTrialUsed) {
       toast.error("لقد استخدمت الباقة المجانية من قبل. يمكنك الاشتراك في باقة مدفوعة.");
+      return;
+    }
+
+    if (plan.price > 0) {
+      // Paid packages go through the Moyasar payment page (web only).
+      navigate(`/payment/checkout?plan=${plan.id}`);
       return;
     }
 
@@ -212,11 +219,11 @@ const Pricing = () => {
         </motion.div>
 
         {/* Payments are switched off */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="flex justify-center mb-8">
+        {!MOYASAR_ENABLED && <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="flex justify-center mb-8">
           <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-800" role="status">
             {PAYMENTS_UNAVAILABLE_MSG}
           </div>
-        </motion.div>
+        </motion.div>}
 
         {/* Plans Grid */}
         {loading ? (
@@ -331,7 +338,7 @@ const Pricing = () => {
                       )}
                     </div>
 
-                    {!isFree ? (
+                    {!isFree && !MOYASAR_ENABLED ? (
                       <div className="w-full rounded-xl border border-dashed border-border bg-muted/40 p-3 text-center text-sm font-semibold text-muted-foreground" role="status">
                         {PAYMENTS_UNAVAILABLE_MSG}
                       </div>
