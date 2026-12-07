@@ -16,6 +16,8 @@ import TeacherGenderGate from "@/components/TeacherGenderGate";
 import { InternalCallProvider } from "@/contexts/InternalCallContext";
 
 // Lazy-loaded pages for code splitting
+const PaymentCheckout = lazy(() => import("./pages/PaymentCheckout"));
+const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const Index = lazy(() => import("./pages/Index"));
 const Login = lazy(() => import("./pages/Login"));
 const SearchTeacherRoute = lazy(() => import("./pages/SearchTeacherRoute"));
@@ -151,6 +153,8 @@ const App = () => (
               <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
               <Route path="/admin/students/:id" element={<ProtectedRoute><AdminStudentProfile /></ProtectedRoute>} />
               <Route path="/admin/teachers/:id" element={<ProtectedRoute><AdminTeacherProfile /></ProtectedRoute>} />
+              <Route path="/payment/checkout" element={<ProtectedRoute><PaymentCheckout /></ProtectedRoute>} />
+              <Route path="/payment/result" element={<ProtectedRoute><PaymentResult /></ProtectedRoute>} />
               <Route path="/payment-success" element={<ProtectedRoute><PaymentSuccess /></ProtectedRoute>} />
               <Route path="/faq" element={<FAQ />} />
               <Route path="/help" element={<HelpCenter />} />
