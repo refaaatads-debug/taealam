@@ -141,66 +141,42 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return token;
   };
 
-  const claimActiveSession = async (userId: string) => {
+  const sessionDeviceInfo = () => `${navigator.platform} - ${navigator.userAgent.substring(0, 100)}`;
+
+  // Server-authoritative: freshness and conflicts are decided in the database
+  // (claim_active_session / heartbeat_active_session), never by client clocks.
+  // One web device + one app device may be signed in together (client_type).
+  const claimActiveSession = async (userId: string): Promise<boolean> => {
     const token = getSessionToken();
-    const deviceInfo = `${navigator.platform} - ${navigator.userAgent.substring(0, 100)}`;
-    await supabase
-      .from("user_active_session")
-      .upsert({ user_id: userId, session_token: token, device_info: deviceInfo, last_seen: new Date().toISOString() });
+    const { data, error } = await (supabase as any).rpc("claim_active_session", {
+      p_token: token,
+      p_device: sessionDeviceInfo(),
+      p_type: "web",
+      p_force: false,
+    });
+    if (error) return true; // fail open on network/server errors
+    if (data === "conflict") {
+      triggerSessionConflict({ userId, myToken: token, mode: "conflict" });
+      return false;
+    }
+    return true;
   };
 
-  // Threshold for considering an "other" session truly active.
-  // Heartbeat is every 30s; we allow 1 missed beat + buffer = 75s before we treat it as stale.
-  const STALE_THRESHOLD_MS = 75_000;
-
+  // Heartbeat never takes the session. If another device owns it, we are
+  // displaced and the user is told instead of silently re-claiming.
   const checkSessionStillActive = async (userId: string) => {
     const token = getSessionToken();
-    const { data } = await supabase
-      .from("user_active_session")
-      .select("session_token, last_seen")
-      .eq("user_id", userId)
-      .maybeSingle();
-    // If no row exists or token matches → we own the session
-    if (!data || data.session_token === token) {
-      // Refresh our claim to keep last_seen fresh
-      await claimActiveSession(userId);
-      return true;
+    const { data, error } = await (supabase as any).rpc("heartbeat_active_session", {
+      p_token: token,
+      p_type: "web",
+    });
+    if (error) return true;
+    if (data === "none") return claimActiveSession(userId);
+    if (data === "displaced") {
+      triggerSessionConflict({ userId, myToken: token, mode: "displaced" });
+      return false;
     }
-    // Different token — only show conflict if the OTHER session has a fresh heartbeat
-    const lastSeen = data.last_seen ? new Date(data.last_seen).getTime() : 0;
-    const ageMs = Date.now() - lastSeen;
-    if (ageMs > STALE_THRESHOLD_MS) {
-      // Stale (other device hasn't heartbeated recently) — silently take over
-      await claimActiveSession(userId);
-      return true;
-    }
-    // Cooldown after a manual take-over (avoid loop with realtime echo)
-    const takeoverAt = (window as any).__sessionTakeoverAt || 0;
-    if (Date.now() - takeoverAt < 15000) {
-      await claimActiveSession(userId);
-      return true;
-    }
-    // Re-verify once after a short delay to avoid false positives from
-    // racing heartbeats / realtime echoes (the other tab may be us mid-refresh).
-    await new Promise((r) => setTimeout(r, 1500));
-    const { data: recheck } = await supabase
-      .from("user_active_session")
-      .select("session_token, last_seen")
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (!recheck || recheck.session_token === token) {
-      await claimActiveSession(userId);
-      return true;
-    }
-    const recheckAge = recheck.last_seen
-      ? Date.now() - new Date(recheck.last_seen).getTime()
-      : Infinity;
-    if (recheckAge > STALE_THRESHOLD_MS) {
-      await claimActiveSession(userId);
-      return true;
-    }
-    triggerSessionConflict({ userId, myToken: token });
-    return false;
+    return true;
   };
 
   useEffect(() => {
@@ -222,9 +198,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           (payload: any) => {
             const newToken = payload.new?.session_token;
             const myToken = getSessionToken();
+            if (payload.new?.client_type && payload.new.client_type !== "web") return;
             // Ignore self-updates and matching tokens
             if (!newToken || newToken === myToken) return;
-            // Double-check via DB to avoid false positives
+            // Confirm ownership with the server
             checkSessionStillActive(userId);
           }
         )

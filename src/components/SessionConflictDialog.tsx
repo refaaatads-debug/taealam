@@ -11,7 +11,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-type ConflictDetail = { userId: string; myToken: string };
+type ConflictDetail = { userId: string; myToken: string; mode?: "conflict" | "displaced" };
 
 let openConflictDialog: ((detail: ConflictDetail) => void) | null = null;
 
@@ -49,17 +49,15 @@ const SessionConflictDialog = () => {
     setLoading(true);
     try {
       const deviceInfo = `${navigator.platform} - ${navigator.userAgent.substring(0, 100)}`;
-      // Persist this device's token so future checks recognize us as the owner
       localStorage.setItem("session_token", detail.myToken);
-      // Force-claim the active session for this device
-      await supabase.from("user_active_session").upsert({
-        user_id: detail.userId,
-        session_token: detail.myToken,
-        device_info: deviceInfo,
-        last_seen: new Date().toISOString(),
+      // Explicit user choice: force-claim the web session for this device (server side)
+      const { error } = await (supabase as any).rpc("claim_active_session", {
+        p_token: detail.myToken,
+        p_device: deviceInfo,
+        p_type: "web",
+        p_force: true,
       });
-      // Suppress conflict re-trigger briefly while realtime echoes
-      (window as any).__sessionTakeoverAt = Date.now();
+      if (error) throw error;
       setOpen(false);
       setLoading(false);
     } catch (e) {
@@ -74,8 +72,9 @@ const SessionConflictDialog = () => {
         <AlertDialogHeader>
           <AlertDialogTitle>جلسة نشطة على جهاز آخر</AlertDialogTitle>
           <AlertDialogDescription>
-            حسابك مفتوح حالياً على متصفح أو جهاز آخر. يمكنك إما تسجيل الخروج من هذا الجهاز،
-            أو متابعة الاستخدام هنا وتسجيل الخروج تلقائياً من الأجهزة الأخرى.
+            {detail?.mode === "displaced"
+              ? "تم فتح حسابك على جهاز أو متصفح آخر وتم إخراجك من هنا. يمكنك تسجيل الخروج من هذا الجهاز، أو المتابعة هنا وإخراج الجهاز الآخر."
+              : "حسابك مفتوح حالياً على متصفح أو جهاز آخر. يمكنك إما تسجيل الخروج من هذا الجهاز، أو متابعة الاستخدام هنا وإخراج الجهاز الآخر. (يمكن استخدام الحساب على الويب والتطبيق معاً.)"}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2">
