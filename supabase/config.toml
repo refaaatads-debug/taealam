@@ -60,3 +60,6 @@ verify_jwt = true
 
 [functions.admin-broadcast]
 verify_jwt = true
+
+[functions.ajelpay-webhook]
+verify_jwt = false

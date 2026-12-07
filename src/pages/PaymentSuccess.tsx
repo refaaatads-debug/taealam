@@ -87,9 +87,9 @@ const PaymentSuccess = () => {
               >
                 <CheckCircle className="w-20 h-20 mx-auto mb-4" />
               </motion.div>
-              <h1 className="text-3xl font-bold mb-2">تم الدفع بنجاح! 🎉</h1>
+              <h1 className="text-3xl font-bold mb-2">تم تحديث حسابك</h1>
               <p className="text-white/80">
-                {isBookingPayment ? "تم تأكيد حجز الحصة بنجاح" : "تم تفعيل اشتراكك بنجاح"}
+                يمكنك متابعة حسابك من لوحة التحكم
               </p>
             </div>
 

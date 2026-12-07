@@ -74,6 +74,8 @@ export default function TeacherWallet() {
   }, [params, user?.id]);
 
   const handleTopup = async () => {
+    toast.info("الدفع الإلكتروني غير متاح حالياً، سنعلمك فور تفعيله");
+    return;
     const amount = Number(topupAmount);
     if (!amount || amount < 10) {
       toast.error("الحد الأدنى للشحن 10 ريال");
@@ -127,30 +129,10 @@ export default function TeacherWallet() {
                 شحن الرصيد
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex gap-2">
-                {[20, 50, 100, 200].map((v) => (
-                  <Button
-                    key={v}
-                    variant={topupAmount === String(v) ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setTopupAmount(String(v))}
-                  >
-                    {v}
-                  </Button>
-                ))}
-              </div>
-              <Input
-                type="number"
-                value={topupAmount}
-                onChange={(e) => setTopupAmount(e.target.value)}
-                placeholder="المبلغ بالريال"
-                min={10}
-                max={5000}
-              />
-              <Button onClick={handleTopup} disabled={topingUp} className="w-full">
-                {topingUp ? <Loader2 className="h-4 w-4 animate-spin" /> : "شحن الرصيد"}
-              </Button>
+            <CardContent>
+              <p className="rounded-xl border border-dashed border-border bg-muted/40 p-3 text-center text-sm font-semibold text-muted-foreground" role="status">
+                الدفع الإلكتروني غير متاح حالياً، سنعلمك فور تفعيله
+              </p>
             </CardContent>
           </Card>
         </div>
