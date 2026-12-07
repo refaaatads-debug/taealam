@@ -1,15 +1,13 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0?bundle";
 import { getAllowedOrigin, getCorsHeaders } from "../_shared/cors.ts";
 import { checkEdgeRateLimit } from "../_shared/rate-limit.ts";
 
-const TIER_PRICE_MAP: Record<string, string> = {
-  basic: "price_1THIkVQYkuo9PgsE3JqR2Fco",
-  standard: "price_1THIlwQYkuo9PgsEf0saZDzS",
-  premium: "price_1THImqQYkuo9PgsEqj8ur9ms",
-};
+const PAYMENTS_UNAVAILABLE_MSG = "الدفع الإلكتروني غير متاح حالياً، سنعلمك فور تفعيله";
 
+// Payments are switched off (decision 2026-12-07). Only the free plan is
+// served here; any paid plan returns PAYMENTS_UNAVAILABLE. The previous
+// AjelPay implementation is kept in supabase/disabled-payment-functions/.
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -22,11 +20,6 @@ serve(async (req) => {
   }
 
   try {
-    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-    if (!stripeKey) throw new Error("Stripe not configured");
-
-    const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-
     const authHeader = req.headers.get("Authorization") || "";
     const token = authHeader.replace(/^Bearer\s+/i, "").trim();
     if (!token) {
@@ -46,7 +39,9 @@ serve(async (req) => {
       });
     }
 
-    const { plan_id, promo_code } = await req.json();
+    const body = await req.json();
+    const { plan_id } = body;
+    const coupon_code = body.coupon_code || body.promo_code;
     if (!plan_id) {
       return new Response(JSON.stringify({ error: "plan_id مطلوب" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -57,6 +52,14 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
+    {
+      const { data: __pc } = await adminClient.rpc("student_profile_complete", { _user_id: user.id });
+      if (__pc === false) {
+        return new Response(JSON.stringify({ error: "PROFILE_INCOMPLETE", message: "يجب استكمال بياناتك الشخصية (الاسم ورقم الجوال والمرحلة الدراسية) قبل الاشتراك أو الحجز" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
     const { data: plan } = await adminClient.from("subscription_plans").select("*").eq("id", plan_id).single();
     if (!plan) {
       return new Response(JSON.stringify({ error: "الباقة غير موجودة" }), {
@@ -64,9 +67,8 @@ serve(async (req) => {
       });
     }
 
-    // Handle FREE plans — activate directly without Stripe
+    // Handle FREE plans — activate directly without payment
     if (plan.price <= 0) {
-      // Check if user already used free trial via profile flag
       const { data: profile } = await adminClient
         .from("profiles")
         .select("free_trial_used")
@@ -84,7 +86,7 @@ serve(async (req) => {
 
       const sessionDuration = plan.session_duration_minutes || 45;
       const totalMinutes = plan.sessions_count * sessionDuration;
-      await adminClient.from("user_subscriptions").insert({
+      const { error: freeInsErr } = await adminClient.from("user_subscriptions").insert({
         user_id: user.id,
         plan_id: plan.id,
         sessions_remaining: plan.sessions_count,
@@ -93,8 +95,16 @@ serve(async (req) => {
         ends_at: endsAt.toISOString(),
         is_active: true,
       });
+      if (freeInsErr) {
+        if (String(freeInsErr.message || "").includes("free_package_already_claimed")) {
+          await adminClient.from("profiles").update({ free_trial_used: true }).eq("user_id", user.id);
+          return new Response(JSON.stringify({ free: true, eligible: false, error: "لقد استخدمت الباقة المجانية من قبل. يمكنك الاشتراك في باقة مدفوعة." }), {
+            status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        throw freeInsErr;
+      }
 
-      // Mark free trial as used
       await adminClient.from("profiles").update({ free_trial_used: true }).eq("user_id", user.id);
 
       await adminClient.from("notifications").insert({
@@ -109,76 +119,13 @@ serve(async (req) => {
       });
     }
 
-    // Check for existing Stripe customer
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    let customerId: string | undefined;
-    if (customers.data.length > 0) {
-      customerId = customers.data[0].id;
-    }
-
-    // Build checkout session options - use DYNAMIC pricing from database
-    // (price_data ensures the price always matches what admin sets in DB)
-    const unitAmount = Math.round(Number(plan.price) * 100);
-    const appOrigin = getAllowedOrigin(req.headers.get("origin"));
-    const sessionOptions: any = {
-      customer: customerId,
-      customer_email: customerId ? undefined : user.email,
-      line_items: [{
-        price_data: {
-          currency: "sar",
-          product_data: {
-            name: plan.name_ar || `باقة ${plan.tier}`,
-            metadata: { plan_id: plan.id, tier: plan.tier },
-          },
-          unit_amount: unitAmount,
-          recurring: { interval: "month" },
-        },
-        quantity: 1,
-      }],
-      mode: "subscription",
-      success_url: `${appOrigin}/payment-success`,
-      cancel_url: `${appOrigin}/pricing?payment=cancelled`,
-      metadata: {
-        user_id: user.id,
-        plan_id: plan.id,
-        plan_tier: plan.tier,
-        sessions_count: String(plan.sessions_count),
-        payment_type: "subscription",
-      },
-      allow_promotion_codes: true,
-    };
-
-    // If a specific promo code was provided, look it up and apply
-    if (promo_code) {
-      try {
-        const promoCodes = await stripe.promotionCodes.list({ code: promo_code, active: true, limit: 1 });
-        if (promoCodes.data.length > 0) {
-          sessionOptions.discounts = [{ promotion_code: promoCodes.data[0].id }];
-          delete sessionOptions.allow_promotion_codes;
-        }
-      } catch (e) {
-        console.log("Promo code lookup failed, allowing manual entry:", e);
-      }
-    }
-
-    const session = await stripe.checkout.sessions.create(sessionOptions);
-
-    // Record payment
-    await adminClient.from("payment_records").insert({
-      user_id: user.id,
-      stripe_session_id: session.id,
-      amount: Number(plan.price),
-      payment_type: "subscription",
-      plan_id: plan.id,
-      status: "pending",
-    });
-
-    return new Response(JSON.stringify({ url: session.url, session_id: session.id }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    // Paid plans: payment gateway is disabled.
+    return new Response(JSON.stringify({ error: PAYMENTS_UNAVAILABLE_MSG, code: "PAYMENTS_UNAVAILABLE" }), {
+      status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
     console.error("Checkout error:", e);
-    return new Response(JSON.stringify({ error: "تعذر إنشاء جلسة الدفع" }), {
+    return new Response(JSON.stringify({ error: "تعذر إتمام العملية. حاول مرة أخرى." }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }

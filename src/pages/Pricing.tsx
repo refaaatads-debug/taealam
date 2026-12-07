@@ -43,6 +43,8 @@ const buildComparisonFeatures = (plans: any[]) => {
   ];
 };
 
+const PAYMENTS_UNAVAILABLE_MSG = "الدفع الإلكتروني غير متاح حالياً، سنعلمك فور تفعيله";
+
 const Pricing = () => {
   const [plans, setPlans] = useState<any[]>([]);
   const { user } = useAuth();
@@ -92,6 +94,10 @@ const Pricing = () => {
   }, [user?.id]);
 
   const handleSubscribe = async (plan: any) => {
+    if (plan.price > 0) {
+      toast.info(PAYMENTS_UNAVAILABLE_MSG);
+      return;
+    }
     if (!user) { navigate("/login"); return; }
 
     // Check profile completeness for students
@@ -119,7 +125,6 @@ const Pricing = () => {
           plan_id: plan.id,
           success_url: `${window.location.origin}/payment-success`,
           cancel_url: `${window.location.origin}/pricing?payment=cancelled`,
-          promo_code: promoCode.trim() || undefined,
         },
       });
 
@@ -206,30 +211,11 @@ const Pricing = () => {
           ))}
         </motion.div>
 
-        {/* Promo Code Section */}
+        {/* Payments are switched off */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="flex justify-center mb-8">
-          {!showPromo ? (
-            <Button variant="ghost" size="sm" className="text-sm text-muted-foreground gap-2" onClick={() => setShowPromo(true)}>
-              <Tag className="h-4 w-4" /> هل لديك كود خصم؟
-            </Button>
-          ) : (
-            <div className="flex items-center gap-2 bg-muted/50 rounded-xl p-2 border border-border">
-              <Tag className="h-4 w-4 text-secondary mr-1" />
-              <Input
-                value={promoCode}
-                onChange={e => setPromoCode(e.target.value.toUpperCase())}
-                placeholder="أدخل كود الخصم..."
-                className="h-9 w-48 rounded-lg border-0 bg-background text-sm"
-                dir="ltr"
-              />
-              {promoCode && (
-                <Badge className="bg-secondary/10 text-secondary border-0 text-xs">سيُطبّق عند الدفع</Badge>
-              )}
-              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setShowPromo(false); setPromoCode(""); }}>
-                <X className="h-3 w-3" />
-              </Button>
-            </div>
-          )}
+          <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-800" role="status">
+            {PAYMENTS_UNAVAILABLE_MSG}
+          </div>
         </motion.div>
 
         {/* Plans Grid */}
@@ -345,6 +331,11 @@ const Pricing = () => {
                       )}
                     </div>
 
+                    {!isFree ? (
+                      <div className="w-full rounded-xl border border-dashed border-border bg-muted/40 p-3 text-center text-sm font-semibold text-muted-foreground" role="status">
+                        {PAYMENTS_UNAVAILABLE_MSG}
+                      </div>
+                    ) : (
                     <Button
                       onClick={() => handleSubscribe(plan)}
                       disabled={checkoutLoading === plan.id}
@@ -367,6 +358,7 @@ const Pricing = () => {
                         </>
                       )}
                     </Button>
+                    )}
                   </CardContent>
                 </Card>
               </motion.div>
@@ -437,18 +429,7 @@ const Pricing = () => {
           </div>
         </motion.div>
 
-        {/* Payment Methods */}
-        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }} className="mt-12 text-center">
-          <p className="text-sm text-muted-foreground mb-3">طرق الدفع المدعومة</p>
-          <div className="flex flex-wrap justify-center gap-3">
-            {["Visa", "Mastercard", "مدى", "Apple Pay"].map((method) => (
-              <div key={method} className="flex items-center gap-1.5 bg-muted/50 border border-border rounded-lg px-3 py-2 text-xs font-semibold text-foreground">
-                <CreditCard className="h-3.5 w-3.5 text-muted-foreground" />
-                {method}
-              </div>
-            ))}
-          </div>
-        </motion.div>
+
 
         {/* Bottom CTA */}
         <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }} className="mt-10 text-center">
