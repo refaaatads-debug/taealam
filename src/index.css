@@ -230,3 +230,11 @@
     background: var(--gradient-hero);
   }
 }
+
+/* Moyasar form: align with the platform identity (scoped to the checkout page) */
+.checkout-form { font-family: 'Cairo', sans-serif; }
+.checkout-form input { border-radius: 0.75rem !important; border: 1px solid hsl(var(--border)) !important; background: hsl(var(--background)) !important; padding: 0.7rem 0.9rem !important; font-family: 'Cairo', sans-serif; }
+.checkout-form input:focus { outline: none !important; border-color: hsl(var(--primary)) !important; box-shadow: 0 0 0 3px hsl(var(--primary) / 0.15) !important; }
+.checkout-form label, .checkout-form .mysr-form-label { font-weight: 600; font-size: 0.85rem; color: hsl(var(--foreground)); }
+.checkout-form button[type="submit"], .checkout-form .mysr-form-button { background: var(--gradient-cta) !important; border-radius: 0.75rem !important; font-weight: 800 !important; padding: 0.85rem 1rem !important; box-shadow: var(--shadow-button); border: 0 !important; color: #fff !important; }
+.checkout-form button[type="submit"]:hover, .checkout-form .mysr-form-button:hover { filter: brightness(1.05); }

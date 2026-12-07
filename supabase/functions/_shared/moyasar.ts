@@ -113,6 +113,13 @@ export async function finalizePayment(admin: AdminClient, orderId: string, payme
     } catch (e) {
       await admin.from("system_logs").insert({ level: "error", source: "moyasar", message: "Failed to issue invoice", metadata: { payment_id: paymentId, error: String(e) }, user_id: record.user_id });
     }
+    if (record.metadata?.coupon_id) {
+      const { error: cErr } = await admin.rpc("redeem_coupon", {
+        p_coupon_id: record.metadata.coupon_id, p_user_id: record.user_id, p_order_id: record.id,
+        p_discount: Number(record.metadata.discount) || 0,
+      });
+      if (cErr) await admin.from("system_logs").insert({ level: "error", source: "moyasar", message: "Failed to record coupon redemption", metadata: { order_id: record.id, error: String(cErr.message) }, user_id: record.user_id });
+    }
     await admin.from("notifications").insert({
       user_id: record.user_id, title: "تم الاشتراك بنجاح! 🎉",
       body: "تم الدفع بنجاح وتفعيل باقتك. يمكنك حجز حصصك الآن.", type: "payment",
