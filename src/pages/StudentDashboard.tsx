@@ -13,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CalendarCheck, Clock, Star, Video, TrendingUp, Sparkles, MessageSquare, XCircle, FileText, AlertTriangle, Zap, ArrowLeft, CalendarDays, MapPin } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useRef, useState } from "react";
@@ -33,7 +33,7 @@ const formatDuration = (totalSeconds: number) => {
 const localDayKey = (date: Date) => getSaudiDayKey(date);
 
 const StudentDashboard = () => {
-  const { user, profile } = useAuth();
+  const { user, profile, roles } = useAuth();
   const { play: playSound } = useNotificationSound();
   const [stats, setStats] = useState({
     completedCount: 0, cancelledCount: 0, onlineCount: 0, inPersonCount: 0,
@@ -49,6 +49,8 @@ const StudentDashboard = () => {
   const [stripeSubscription, setStripeSubscription] = useState<{ subscribed: boolean; tier: string | null; subscription_end: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileIncomplete, setProfileIncomplete] = useState(false);
+  const [freeTrialUsed, setFreeTrialUsed] = useState(true);
+  const navigate = useNavigate();
   const refreshDashboardRef = useRef<(() => Promise<void>) | null>(null);
   const hasLoadedDashboardRef = useRef(false);
 
@@ -58,13 +60,14 @@ const StudentDashboard = () => {
     const checkProfile = () => {
       supabase
         .from("profiles")
-        .select("full_name, phone, teaching_stage")
+        .select("full_name, phone, teaching_stage, free_trial_used")
         .eq("user_id", user.id)
         .maybeSingle()
         .then(({ data }) => {
           if (cancelled) return;
           const complete = !!(data?.full_name && data?.phone && (data as any)?.teaching_stage);
           setProfileIncomplete(!complete);
+          setFreeTrialUsed(Boolean((data as any)?.free_trial_used));
         });
     };
     checkProfile();
@@ -87,6 +90,13 @@ const StudentDashboard = () => {
       supabase.removeChannel(ch);
     };
   }, [user]);
+
+  // New students finish their profile first (name, phone, stage). Staff roles are never redirected.
+  useEffect(() => {
+    if (!profileIncomplete || roles.length === 0) return;
+    if (roles.includes("admin") || roles.includes("teacher")) return;
+    navigate("/complete-profile?redirect=/student", { replace: true });
+  }, [profileIncomplete, roles, navigate]);
 
   useEffect(() => {
     if (!user) return;
@@ -455,6 +465,20 @@ const StudentDashboard = () => {
                   <Link to="/search">احجز حصتك الآن <ArrowLeft className="h-4 w-4" /></Link>
                 </Button>
               )}
+            </CardContent>
+          </Card>
+        )}
+
+        {!loading && !profileIncomplete && !subscription && !freeTrialUsed && (
+          <Card className="mb-6 border-secondary/40 bg-secondary/10">
+            <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-black">حصتك الأولى مجانية</p>
+                <p className="mt-1 text-xs text-muted-foreground">فعّل باقتك التجريبية المجانية ثم احجز مع المعلم المناسب.</p>
+              </div>
+              <Button asChild className="gap-2 rounded-xl gradient-cta text-secondary-foreground shadow-button">
+                <Link to="/pricing">احجز حصتك المجانية <ArrowLeft className="h-4 w-4" /></Link>
+              </Button>
             </CardContent>
           </Card>
         )}
