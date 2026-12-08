@@ -399,9 +399,9 @@ export default function RedesignedLandingPage({ user, teachers }: Props) {
                     )}
                   </div>
                   <div className="body">
-                    <div className="row"><b>{t.name}</b><span className="rate">★ {t.rating.toFixed(1)}</span></div>
+                    <div className="row"><b>{t.name}</b>{t.sessions > 0 && <span className="rate">★ {t.rating.toFixed(1)}</span>}</div>
                     <div className="subj">{t.subject}</div>
-                    <div className="meta"><span>{toAr(t.sessions)} حصة · {toAr(t.students)} طالباً</span></div>
+                    {t.sessions > 0 && <div className="meta"><span>{toAr(t.sessions)} حصة · {toAr(t.students)} طالباً</span></div>}
                   </div>
                 </div>
               ))}
