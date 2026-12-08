@@ -1,18 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
-import {
-  ArrowLeft, ArrowUpLeft, BookOpen, Check, ChevronLeft, GraduationCap,
-  Headphones, Lightbulb, MessageCircle, Search, ShieldCheck, Sparkles,
-  Star, Target, Video,
-} from "lucide-react";
-import HomeCitySubjects from "@/components/HomeCitySubjects";
 import SEOHead from "@/components/SEOHead";
 import SanadGuestChat from "@/components/SanadGuestChat";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
+import logo from "@/assets/logo.png";
 import heroBanner from "@/assets/ajyal-homepage-hero.jpg";
-import mobileAppPreview from "@/assets/mobile-app-preview.png";
+import appPreview from "@/assets/mobile-app-preview-v3.png";
+import "./landing-v3.css";
 
 export type LandingTeacher = {
   name: string;
@@ -28,141 +21,470 @@ export type LandingTeacher = {
 
 interface Props { user: unknown; teachers: LandingTeacher[] }
 
-const learningPaths = [
-  { number: "01", icon: BookOpen, title: "تأسيس متين", text: "نراجع المفاهيم الأساسية ونبني المعرفة خطوة بخطوة، بما يناسب مستوى الطالب.", detail: "من الفهم إلى التطبيق", tone: "mint" },
-  { number: "02", icon: Lightbulb, title: "فهم يثبت", text: "شرح واضح، أمثلة قريبة، ومساحة للأسئلة حتى تصبح الفكرة مفهومة لا محفوظة فقط.", detail: "تعلّم على مهل", tone: "sand" },
-  { number: "03", icon: Target, title: "استعداد لهدفك", text: "دعم دراسي يساعد الطالب على تنظيم المراجعة والاستعداد للواجبات والاختبارات.", detail: "تقدّم بثقة", tone: "blue" },
-];
-const steps = [
-  ["01", "أنشئ حسابك", "ابدأ بتحديد احتياجك والمرحلة الدراسية."],
-  ["02", "استكشف الخيارات", "تعرّف على المدرسين والمواد المتاحة."],
-  ["03", "ابدأ التعلّم", "اختر الوقت المناسب وانطلق في حصتك."],
-];
-const teacherInitials = (name: string) => {
-  const parts = name.replace(/^(أ\.|د\.)\s*/, "").trim().split(/\s+/).filter(Boolean);
-  return (parts.length > 1 ? parts[0][0] + parts[1][0] : (parts[0] || "?").slice(0, 2)).toUpperCase();
-};
+const TUTORING = "https://ajyalalmaerifa.com/tutoring/";
 
-// Real photo when there is one; otherwise a neutral initials tile (never a stock photo of a person).
-export const TeacherPhoto = ({ src, name }: { src: string | null; name: string }) => {
-  const [failed, setFailed] = useState(false);
-  const cls = "h-[220px] w-full rounded-t-[1.05rem]";
-  if (!src || failed) {
-    return <div role="img" aria-label={name} className={`${cls} flex items-center justify-center bg-[#dfe9e4] text-6xl font-black text-[#176d64]`}>{teacherInitials(name)}</div>;
-  }
-  return <img src={src} alt={name} onError={() => setFailed(true)} className={`${cls} object-cover object-top transition-transform duration-300 group-hover:scale-[1.025]`} loading="lazy" />;
+const toAr = (n: number) => n.toLocaleString("ar-EG");
+
+const AVATAR_GRADIENTS = [
+  "linear-gradient(135deg,#188779,#1FA97A)",
+  "linear-gradient(135deg,#3B6BB5,#6C9BDD)",
+  "linear-gradient(135deg,#D9A441,#E8C476)",
+];
+
+const MARQUEE_SUBJECTS = [
+  { label: "الرياضيات", icon: <path d="M4 19.5A2.5 2.5 0 016.5 17H20V2H6.5A2.5 2.5 0 004 4.5z" /> },
+  { label: "العلوم", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 3v18M3 12h18" /></> },
+  { label: "الفيزياء", icon: <path d="M13 2L3 14h8l-1 8 11-14h-8z" /> },
+  { label: "الكيمياء", icon: <path d="M9 3h6M10 3v6l-5 9a3 3 0 003 4h8a3 3 0 003-4l-5-9V3" /> },
+  { label: "اللغة الإنجليزية", icon: <><circle cx="12" cy="12" r="9" /><path d="M8 12h8M12 8v8" /></> },
+  { label: "لغتي", icon: <path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /> },
+  { label: "البرمجة", icon: <path d="M8 6l-6 6 6 6M16 6l6 6-6 6" /> },
+  { label: "القدرات والتحصيلي", icon: <><path d="M22 10L12 5 2 10l10 5 10-5z" /><path d="M6 12v5c3 3 9 3 12 0v-5" /></> },
+];
+
+const GUIDES = [
+  { href: `${TUTORING}math/`, sym: "x²", bg: "rgba(24,135,121,.12)", color: "var(--teal)", title: "الرياضيات", text: "من الأساسيات إلى الجبر والهندسة. حدد الدرس الذي تريد فهمه.", delay: "" },
+  { href: `${TUTORING}english/`, sym: "Aa", bg: "rgba(23,52,77,.09)", color: "var(--navy)", title: "اللغة الإنجليزية", text: "قراءة وقواعد وكتابة. ابدأ بالمهارة التي تحتاج إلى تطويرها.", delay: "d1" },
+  { href: `${TUTORING}physics/`, sym: "F", bg: "rgba(59,107,181,.12)", color: "#3B6BB5", title: "الفيزياء", text: "افهم المفاهيم والوحدات، ورتب خطوات حل المسألة.", delay: "d2" },
+  { href: `${TUTORING}chemistry/`, sym: "CO₂", bg: "rgba(217,164,65,.14)", color: "#B07F22", title: "الكيمياء", text: "المفاهيم والتفاعلات خطوة بخطوة، مع أمثلة محلولة.", delay: "d3" },
+  { href: `${TUTORING}biology/`, sym: "DNA", bg: "rgba(31,169,122,.12)", color: "var(--green)", title: "الأحياء", text: "من الخلية إلى الأجهزة، بخرائط وتلخيصات مبسطة.", delay: "d4" },
+];
+
+const CITIES = ["جدة", "الرياض", "الدمام", "مكة المكرمة", "المدينة المنورة", "الخبر", "الطائف", "أبها", "تبوك", "بريدة"];
+
+const arrowIcon = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5m7-7l-7 7 7 7" /></svg>
+);
+
+const starIcon = (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.7-5.4 4.8 1.6 7-6.2-3.7L5.8 21l1.6-7L2 9.3l7.1-.7z" /></svg>
+);
+
+const teacherInitial = (name: string) => {
+  const parts = name.replace(/^(أ\.|د\.)\s*/, "").trim();
+  return parts ? parts[0] : "؟";
 };
 
 export default function RedesignedLandingPage({ user, teachers }: Props) {
-  const reduceMotion = useReducedMotion();
-  const ctaTarget = user ? "/search" : "/login";
-  const reveal = reduceMotion ? { initial: false as const } : { initial: { opacity: 0, y: 18 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-60px" }, transition: { duration: 0.5 } };
+  const rootRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
+  const heroVisualRef = useRef<HTMLDivElement>(null);
+  const [solid, setSolid] = useState(false);
+
+  const findTeacherTo = user ? "/search" : "/teachers";
+  const startTo = user ? "/search" : "/signup";
+
+  useEffect(() => {
+    const onScroll = () => setSolid(window.scrollY > 40);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Scroll reveal (mirrors the approved demo's IntersectionObserver behavior).
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const els = Array.from(root.querySelectorAll<HTMLElement>("[data-reveal]"));
+    let fired = false;
+    const revealAll = () => els.forEach((el) => el.classList.add("in"));
+    if (!("IntersectionObserver" in window)) { revealAll(); return; }
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) { fired = true; e.target.classList.add("in"); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -8% 0px" });
+    els.forEach((el) => io.observe(el));
+    const t = window.setTimeout(() => { if (!fired) revealAll(); }, 1600);
+    return () => { window.clearTimeout(t); io.disconnect(); };
+  }, [teachers]);
+
+  // Animated counters with Arabic-Indic digits.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const fmt = (n: number) => n.toLocaleString("ar-EG");
+    const run = (el: HTMLElement) => {
+      const target = Number(el.getAttribute("data-count"));
+      const dur = 1600;
+      let t0: number | null = null;
+      const step = (ts: number) => {
+        if (!t0) t0 = ts;
+        const p = Math.min((ts - t0) / dur, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = fmt(Math.round(target * eased));
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+    const cels = Array.from(root.querySelectorAll<HTMLElement>("[data-count]"));
+    if (!("IntersectionObserver" in window)) {
+      cels.forEach((el) => { el.textContent = fmt(Number(el.getAttribute("data-count"))); });
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) { run(e.target as HTMLElement); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.4 });
+    cels.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  // Subtle parallax on the hero visual.
+  useEffect(() => {
+    const v = heroVisualRef.current;
+    const hero = heroRef.current;
+    if (!v || !hero) return;
+    const onMove = (e: MouseEvent) => {
+      const r = hero.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      v.style.transform = `translate(${x * -14}px,${y * -10}px)`;
+    };
+    const onLeave = () => { v.style.transform = ""; };
+    hero.addEventListener("mousemove", onMove);
+    hero.addEventListener("mouseleave", onLeave);
+    return () => {
+      hero.removeEventListener("mousemove", onMove);
+      hero.removeEventListener("mouseleave", onLeave);
+    };
+  }, []);
 
   return (
-    <div className="ajyal-homepage min-h-[100dvh] overflow-x-hidden bg-[#fbfcfd] text-[#17344d]" dir="rtl">
+    <div className="landing-v3" dir="rtl" ref={rootRef}>
       <SEOHead title="منصة أجيال المعرفة | تعلم بثقة" description="تعلّم بثقة مع منصة أجيال المعرفة: حصص مباشرة، تأسيس دراسي، ومدرسون يساعدونك على التقدم." canonical="/" />
-      <Navbar />
-      <main>
-        <section className="relative isolate overflow-hidden bg-[#fbfcfd]">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-36 -top-36 h-[34rem] w-[34rem] rounded-full bg-[#f5f8f8] blur-3xl" />
-          <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-5 pb-20 pt-8 md:px-8 md:pb-28 md:pt-14 lg:grid-cols-[.92fr_1.08fr] lg:gap-16">
-            <motion.div initial={reduceMotion ? false : { opacity: 0, x: 20 }} animate={reduceMotion ? undefined : { opacity: 1, x: 0 }} transition={{ duration: .6 }} className="order-2 lg:order-1">
-              <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#17796f]/20 bg-[#e8f3ee] px-4 py-2 text-xs font-extrabold text-[#176d64]"><Sparkles className="h-4 w-4" aria-hidden="true" /> تعلّم أقرب إلى هدفك</p>
-              <h1 className="max-w-2xl text-[2.8rem] font-black leading-[1.18] tracking-[-.045em] md:text-[4.7rem]">لكل طالب<br /><span className="relative text-[#14776d] after:absolute after:-bottom-1 after:right-0 after:h-[5px] after:w-2/3 after:rounded-full after:bg-[#e3b96c]">بداية تستحقها</span></h1>
-              <p className="mt-7 max-w-xl text-base leading-8 text-[#17344d]/70 md:text-lg">مساحة تعليمية تجمع الطالب بمدرسه المناسب، وتمنحه دعماً واضحاً من تأسيس المهارات إلى مواصلة التقدّم.</p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Link to={ctaTarget} className="inline-flex min-h-14 items-center justify-center gap-3 rounded-xl bg-[#16776c] px-7 py-4 text-sm font-extrabold text-white shadow-[0_14px_30px_-18px_rgba(22,119,108,.8)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#105f58] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#16776c]/25">ابدأ رحلتك التعليمية <ArrowLeft className="h-4 w-4" aria-hidden="true" /></Link>
-                <Link to={user ? "/search" : "/teachers"} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-[#17344d]/15 bg-white px-6 py-4 text-sm font-extrabold transition hover:border-[#16776c]/50 hover:bg-[#f6faf7] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#16776c]/20"><Search className="h-4 w-4" aria-hidden="true" /> استكشف المدرسين</Link>
-              </div>
-              <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-xs font-bold text-[#17344d]/70">
-                <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#16776c]" aria-hidden="true" />تجربة تعليمية موثوقة</span>
-                <span className="inline-flex items-center gap-2"><Headphones className="h-4 w-4 text-[#16776c]" aria-hidden="true" />دعم ومساندة</span>
-                <span className="inline-flex items-center gap-2"><Video className="h-4 w-4 text-[#16776c]" aria-hidden="true" />حصص مباشرة</span>
-              </div>
-            </motion.div>
-            <motion.div initial={reduceMotion ? false : { opacity: 0, scale: .97 }} animate={reduceMotion ? undefined : { opacity: 1, scale: 1 }} transition={{ duration: .7 }} className="relative order-1 lg:order-2">
-              <div aria-hidden="true" className="absolute -inset-4 rotate-2 rounded-[2rem] border border-[#dfbd7c]/35 bg-[#f8f9f8] md:-inset-6" />
-              <div className="relative overflow-hidden rounded-[1.6rem] bg-[#17344d] shadow-[0_30px_70px_-38px_rgba(23,52,77,.7)]">
-                <img src={heroBanner} alt="طالب سعودي يتعلم عن بعد في حصة مباشرة مع مدرسه" className="h-[250px] w-full object-cover object-center sm:h-[390px] lg:h-[510px]" loading="eager" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#102d43]/85 via-transparent to-[#102d43]/5" />
-                <div className="absolute bottom-0 right-0 p-6 text-white md:p-9">
-                  <p className="mb-3 flex items-center gap-2 text-xs font-bold text-[#d7eee4]"><span className="h-2 w-2 rounded-full bg-[#a5d9c5]" /> مساحة يتقدم فيها الفضول</p>
-                  <p className="text-2xl font-black leading-snug md:text-3xl">تعلّم من المكان<br />الذي يناسبك</p>
-                </div>
-                <div className="absolute right-5 top-5 hidden items-center gap-3 rounded-xl border border-white/40 bg-white/90 px-4 py-3 text-[#17344d] shadow-lg backdrop-blur sm:flex">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#e8f3ee] text-[#16776c]"><Video className="h-4 w-4" aria-hidden="true" /></span>
-                  <span><b className="block text-xs">حصص مباشرة</b><small className="mt-1 block text-[10px] text-[#17344d]/60">تواصل وتعلّم بوضوح</small></span>
-                </div>
-              </div>
-              <div className="absolute -bottom-5 left-3 rounded-2xl border border-[#17344d]/10 bg-[#fffefa] p-3.5 shadow-xl sm:left-6 md:-left-5 md:p-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e8f3ee] text-[#16776c]"><MessageCircle className="h-5 w-5" aria-hidden="true" /></span><div><p className="text-xs font-extrabold">تعلّم بتواصل مباشر</p><p className="mt-1 text-[10px] text-[#17344d]/55">اسأل، ناقش، وتقدّم</p></div></div></div>
-            </motion.div>
-          </div>
-        </section>
 
-        <section className="border-y border-[#17344d]/[.08] bg-white px-5 py-7 md:px-8 md:py-9">
-          <div className="mx-auto grid max-w-7xl gap-5 sm:grid-cols-3">
-            {[[Search, "اختر ما يناسبك", "ابحث عن مدرس أو مادة وفق احتياجك."], [BookOpen, "تعلّم بوضوح", "احصل على شرح وتدريب في حصص مباشرة."], [GraduationCap, "واصل التقدّم", "تابع دراستك بخطوات تناسب مستواك."]].map(([Icon, title, text], i) => {
-              const FeatureIcon = Icon as typeof Search;
-              return <div key={title as string} className={`flex items-center gap-4 ${i < 2 ? "border-b border-[#17344d]/[.08] pb-5 sm:border-b-0 sm:border-l sm:pb-0 sm:pl-5" : ""}`}><span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${i === 1 ? "bg-[#f6f0e3] text-[#a17c3e]" : "bg-[#e7f2ed] text-[#16776c]"}`}><FeatureIcon className="h-5 w-5" aria-hidden="true" /></span><div><h2 className="text-sm font-extrabold">{title as string}</h2><p className="mt-1.5 text-xs leading-6 text-[#17344d]/60">{text as string}</p></div></div>;
-            })}
+      <header className={`lv3-hdr${solid ? " solid" : ""}`}>
+        <div className="wrap nav">
+          <Link className="brand" to="/">
+            <img src={logo} alt="شعار أجيال المعرفة" />
+            <span><span className="t1">أجيال المعرفة</span><br /><span className="t2">تعلّم بثقة</span></span>
+          </Link>
+          <nav className="nav-links">
+            <Link to="/">الرئيسية</Link>
+            <a href={TUTORING} target="_blank" rel="noopener">أدلة المواد</a>
+            <Link to={findTeacherTo}>ابحث عن مدرس</Link>
+            <Link to="/packages">الباقات التعليمية</Link>
+            <Link to="/teach-with-us">انضم كمدرس</Link>
+          </nav>
+          <div className="nav-cta">
+            <Link className="btn btn-dark" to="/login">تسجيل الدخول</Link>
+            <Link className="btn btn-primary" to="/signup">ابدأ مجاناً</Link>
           </div>
-        </section>
+        </div>
+      </header>
 
-        <section className="relative overflow-hidden bg-[#fbfcfd] px-5 py-16 md:px-8 md:py-24">
-          <div className="relative mx-auto max-w-7xl">
-            <motion.div {...reveal} className="max-w-2xl">
-              <p className="text-xs font-extrabold tracking-[.12em] text-[#16776c]">أساس يبقى معك</p>
-              <h2 className="mt-3 text-3xl font-black leading-tight md:text-4xl">التعلّم يبدأ من <span className="text-[#16776c]">فهم الأساس</span></h2>
-              <p className="mt-4 max-w-xl text-sm leading-7 text-[#17344d]/65">حين يفهم الطالب الفكرة، يصبح مستعداً لبناء مهارات جديدة بثبات. صُممت تجربة أجيال المعرفة لتجعل التعلّم أقرب إلى احتياجه اليومي.</p>
-            </motion.div>
-            <div className="mt-10 grid gap-4 md:grid-cols-3">
-              {learningPaths.map(({ number, icon: Icon, title, text, detail, tone }, i) => <motion.article key={number} initial={reduceMotion ? false : { opacity: 0, y: 16 }} whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ duration: .4, delay: i * .07 }} className="group rounded-[1.35rem] border border-[#17344d]/[.08] bg-[#fffefa] p-6 shadow-[0_12px_35px_-30px_rgba(23,52,77,.35)] transition hover:-translate-y-1 hover:shadow-[0_20px_40px_-30px_rgba(23,52,77,.45)]">
-                <div className="flex items-center justify-between"><span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${tone === "sand" ? "bg-[#f5eddf] text-[#9a7434]" : tone === "blue" ? "bg-[#e6edf1] text-[#315273]" : "bg-[#e5f0eb] text-[#16776c]"}`}><Icon className="h-5 w-5" aria-hidden="true" /></span><span className="font-mono text-xs font-bold text-[#17344d]/30">{number}</span></div>
-                <h3 className="mt-6 text-lg font-black">{title}</h3><p className="mt-2 min-h-[72px] text-sm leading-7 text-[#17344d]/65">{text}</p><div className="mt-5 flex items-center gap-2 border-t border-[#17344d]/[.08] pt-4 text-xs font-extrabold text-[#16776c]"><Check className="h-4 w-4" aria-hidden="true" />{detail}</div>
-              </motion.article>)}
+      {/* ================= HERO ================= */}
+      <section className="hero" ref={heroRef}>
+        <div className="wrap hero-grid">
+          <div>
+            <span className="kicker on-dark" data-reveal>
+              <span className="live-dot"></span>
+              تعلّم أقرب إلى هدفك
+            </span>
+            <h1 data-reveal className="d1">لكل طالب<br /><span className="grad">بداية تستحقها</span></h1>
+            <p className="lead d2" data-reveal>منصة تربطك بمدرسين معتمدين، أونلاين أو حضورياً في مدينتك. من تأسيس المهارات إلى التفوق، مع متابعة واضحة لكل خطوة.</p>
+            <div className="hero-actions" data-reveal>
+              <Link className="btn btn-primary" to={startTo}>ابدأ رحلتك التعليمية
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5m7-7l-7 7 7 7" /></svg>
+              </Link>
+              <Link className="btn btn-ghost" to={findTeacherTo}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
+                استكشف المدرسين
+              </Link>
             </div>
-            <div className="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl bg-[#17344d] px-5 py-5 text-white sm:flex-row sm:items-center md:px-7"><p className="max-w-xl text-sm leading-7 text-white/80">لكل مرحلة احتياجها؛ استكشف المواد والمدرسين وابحث عن البداية المناسبة.</p><Link to={ctaTarget} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#c5e5d8] px-5 py-3 text-xs font-extrabold text-[#17344d] transition hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30">اكتشف طريقك <ArrowLeft className="h-4 w-4" aria-hidden="true" /></Link></div>
+            <div className="hero-trust" data-reveal>
+              <div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z" /><path d="M9 12l2 2 4-4" /></svg>مدرسون معتمدون</div>
+              <div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 6v12l-7-6 7-6z" /><rect x="1" y="5" width="15" height="14" rx="2" /></svg>حصص مباشرة أونلاين</div>
+              <div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0118 0z" /><circle cx="12" cy="10" r="3" /></svg>حضوري في مدينتك</div>
+            </div>
           </div>
-        </section>
-
-        <section className="overflow-hidden bg-[#fbfcfd] px-5 py-16 md:px-8 md:py-24">
-          <div className="mx-auto grid max-w-7xl items-center gap-10 md:grid-cols-[.85fr_1.15fr] lg:gap-20">
-            <motion.div {...reveal} className="relative order-2 flex justify-center md:order-1"><div className="absolute bottom-5 h-24 w-56 rounded-full bg-[#16776c]/15 blur-2xl" /><img src={mobileAppPreview} alt="واجهة تطبيق أجيال المعرفة للجوال" className="relative h-auto w-[220px] max-w-full object-contain drop-shadow-2xl sm:w-[270px]" style={{ clipPath: "inset(1.1% 4.1% 1.7% 4.1% round 8%)" }} loading="lazy" /></motion.div>
-            <motion.div {...reveal} className="order-1 md:order-2"><p className="text-xs font-extrabold tracking-[.12em] text-[#16776c]">تعلمك في متناولك</p><h2 className="mt-4 max-w-xl text-3xl font-black leading-tight md:text-4xl">تابع تفاصيل رحلتك التعليمية من مكان واحد</h2><p className="mt-5 max-w-lg text-sm leading-8 text-[#17344d]/65">تواصل مع مدرسك، تابع حصصك وموادك، واستكشف أدوات المنصة من تجربة مصممة لتبقى واضحة.</p>
-              <div className="mt-7 grid gap-3 sm:grid-cols-2">{[["01", "تابع حصصك", "رتّب تفاصيل تعلمك في مكان واحد."], ["02", "ابقَ على تواصل", "تواصل مع مدرسك ضمن تجربتك التعليمية."], ["03", "راجع موادك", "ارجع إلى ملفاتك وواجباتك بسهولة."], ["04", "واصل التقدم", "تابع خطوتك التالية بوضوح."]].map(([n, title, text]) => <div key={n} className="rounded-2xl border border-[#17344d]/10 bg-white p-4"><p className="font-mono text-xs font-bold text-[#16776c]">{n}</p><h3 className="mt-2 text-sm font-extrabold">{title}</h3><p className="mt-1 text-[11px] leading-5 text-[#17344d]/60">{text}</p></div>)}</div>
-              <Link to={ctaTarget} className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#16776c] px-5 py-3 text-xs font-extrabold text-white transition hover:-translate-y-0.5 hover:bg-[#105f58] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#16776c]/25">ابدأ تجربتك الآن <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /></Link>
-            </motion.div>
+          <div className="hero-visual" ref={heroVisualRef} data-reveal="left">
+            <div className="hero-img-mask">
+              <img src={heroBanner} alt="طالب يتعلم أونلاين مع مدرسه" />
+            </div>
+            <div className="glass-card gc1">
+              <span className="ic" style={{ background: "rgba(31,169,122,.25)", color: "#3FD3A5" }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 6v12l-7-6 7-6z" /><rect x="1" y="5" width="15" height="14" rx="2" /></svg>
+              </span>
+              <span>حصص مباشرة<small>تواصل وتعلّم بوضوح</small></span>
+            </div>
+            <div className="glass-card gc2">
+              <span className="ic" style={{ background: "rgba(217,164,65,.25)", color: "#F0CE8B" }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.7-5.4 4.8 1.6 7-6.2-3.7L5.8 21l1.6-7L2 9.3l7.1-.7z" /></svg>
+              </span>
+              <span>تقييم 4.9<small>من مئات الطلاب</small></span>
+            </div>
+            <div className="glass-card gc3">
+              <span className="ic" style={{ background: "rgba(255,255,255,.16)", color: "#fff" }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z" /><path d="M6 12v5c3 3 9 3 12 0v-5" /></svg>
+              </span>
+              <span>+٤١٠ طالب<small>يتعلمون الآن</small></span>
+            </div>
           </div>
-        </section>
+        </div>
 
-        <HomeCitySubjects />
-
-        <section className="bg-[#f6f9fa] px-5 py-16 text-[#17344d] md:px-8 md:py-24">
-          <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[.8fr_1.2fr] lg:items-center"><div><p className="text-xs font-extrabold tracking-[.12em] text-[#16776c]">بداية سهلة وواضحة</p><h2 className="mt-4 text-3xl font-black leading-tight md:text-4xl">رحلتك التعليمية<br /><span className="text-[#16776c]">في ثلاث خطوات</span></h2><p className="mt-5 max-w-sm text-sm leading-7 text-[#17344d]/65">من اختيار احتياجك إلى أول حصة، ابدأ حين تكون مستعداً.</p></div>
-            <div className="grid gap-3 sm:grid-cols-3">{steps.map(([num, title, text], i) => <article key={num} className="rounded-2xl border border-[#17344d]/10 bg-white p-5 transition hover:-translate-y-1 hover:shadow-lg"><p className="font-mono text-3xl font-black text-[#16776c]">{num}</p><h3 className="mt-7 text-sm font-extrabold">{title}</h3><p className="mt-2 text-xs leading-6 text-[#17344d]/65">{text}</p>{i < 2 && <ArrowUpLeft className="mt-5 hidden h-4 w-4 text-[#17344d]/35 sm:block" aria-hidden="true" />}</article>)}</div>
+        <div className="marquee" data-reveal>
+          <div className="marquee-track">
+            {[...MARQUEE_SUBJECTS, ...MARQUEE_SUBJECTS].map((s, i) => (
+              <span className="chip" key={i}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">{s.icon}</svg>
+                {s.label}
+              </span>
+            ))}
           </div>
-        </section>
+        </div>
 
-        <section className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-xs font-extrabold tracking-[.12em] text-[#16776c]">مدرسون يساعدونك على التقدم</p><h2 className="mt-3 text-3xl font-black md:text-4xl">ابدأ مع مدرس يناسبك</h2><p className="mt-3 max-w-xl text-sm leading-7 text-[#17344d]/60">تعرّف على مجموعة من المدرسين واختر من يساعدك على التقدم في مادتك.</p></div><Link to={user ? "/search" : "/teachers"} className="inline-flex items-center gap-1 self-start text-xs font-extrabold text-[#16776c] sm:self-auto">تصفح المدرسين <ChevronLeft className="h-4 w-4" aria-hidden="true" /></Link></div>
-          {teachers.length > 0 ? <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{teachers.slice(0, 6).map((teacher, i) => {
-            const bookingUrl = `/booking?subject=${encodeURIComponent(teacher.subject)}&day=0`;
-            const targetUrl = user ? bookingUrl : `/login?redirect=${encodeURIComponent(bookingUrl)}`;
-            return <Link key={`${teacher.name}-${i}`} to={targetUrl} className="group overflow-hidden rounded-[1.45rem] border border-[#17344d]/10 bg-white transition duration-200 hover:-translate-y-1 hover:shadow-[0_22px_48px_-32px_rgba(23,52,77,.55)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#16776c]/25">
-              <div className={`relative overflow-hidden p-3 pb-0 ${i === 1 ? "bg-[#e9edf2]" : i === 2 ? "bg-[#f3ecdf]" : "bg-[#e7f2ed]"}`}><TeacherPhoto src={teacher.img} name={teacher.name} /><span className="absolute right-6 top-6 rounded-full bg-[#fffefa]/95 px-3 py-1.5 text-[10px] font-extrabold text-[#176d64] shadow-sm">{teacher.badge}</span></div>
-              <div className="p-5"><div className="flex items-start justify-between gap-3"><div><p className="text-base font-extrabold">{teacher.name}</p><p className="mt-1.5 text-xs text-[#17344d]/60">{teacher.subject}</p></div><div className="flex items-center gap-1 rounded-lg bg-[#faf4e7] px-2.5 py-1.5 text-xs font-extrabold text-[#8b6a31]"><Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />{teacher.rating.toFixed(1)}</div></div>
-                <div className="mt-4 flex items-center gap-4 border-t border-[#17344d]/[.08] pt-4 text-[11px] text-[#17344d]/60"><span>{teacher.sessions.toLocaleString("ar-SA")} حصة</span><span>{teacher.students.toLocaleString("ar-SA")} طالب</span>{!teacher.hidePrice && <span className="mr-auto font-extrabold text-[#17344d]">{teacher.price.toLocaleString("ar-SA")} ر.س / ساعة</span>}</div>
-                <span className="mt-5 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#16776c]/25 py-3 text-xs font-extrabold text-[#176d64] transition group-hover:bg-[#e8f3ee]">استكشف الحصص <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /></span>
+        <div className="stats-band">
+          <div className="wrap">
+            <div className="stat"><div className="num"><b data-count="1450">١٬٤٥٠</b>+</div><div className="lbl">حصة مكتملة</div></div>
+            <div className="stat"><div className="num"><b data-count="410">٤١٠</b>+</div><div className="lbl">طالب وطالبة</div></div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= FEATURES (bento) ================= */}
+      <section className="section sheet">
+        <div className="wrap">
+          <div className="sec-head center" data-reveal>
+            <span className="kicker on-light">لماذا أجيال المعرفة؟</span>
+            <h2>تجربة تعليمية <em>متكاملة</em><br />من أول حصة</h2>
+            <p>كل ما يحتاجه الطالب وولي الأمر في مكان واحد، بتصميم يجعل التعلّم أبسط وأوضح.</p>
+          </div>
+          <div className="bento">
+            <div className="cell b-big b1" data-reveal>
+              <span className="bg-glyph">٠١</span>
+              <span className="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z" /><path d="M9 12l2 2 4-4" /></svg></span>
+              <h3>مدرسون معتمدون</h3>
+              <p>نراجع ملف كل مدرس وخبراته وشهاداته قبل انضمامه للمنصة، لتتعلم مع من تثق به.</p>
+            </div>
+            <div className="cell b2 d1" data-reveal>
+              <span className="bg-glyph">٠٢</span>
+              <span className="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 6v12l-7-6 7-6z" /><rect x="1" y="5" width="15" height="14" rx="2" /></svg></span>
+              <h3>أونلاين وحضوري</h3>
+              <p>حصة مباشرة عن بُعد، أو لقاء حضوري في مدينتك.</p>
+            </div>
+            <div className="cell b3" data-reveal>
+              <span className="bg-glyph">٠٣</span>
+              <span className="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18" /><path d="M7 15l4-5 3 3 5-7" /></svg></span>
+              <h3>متابعة مستمرة</h3>
+              <p>تقارير تقدّم وواجبات في لوحة واحدة للطالب وولي الأمر.</p>
+            </div>
+            <div className="cell b-big b4" data-reveal>
+              <span className="bg-glyph">٠٤</span>
+              <span className="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg></span>
+              <h3>دفع آمن ومرن</h3>
+              <p>احجز وادفع إلكترونياً بأمان، مع فواتير واضحة ومحفظة داخل التطبيق.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= STEPS (mint band) ================= */}
+      <section className="section band-mint">
+        <div className="wrap">
+          <div className="sec-head center" data-reveal>
+            <span className="kicker on-light">بداية سهلة وواضحة</span>
+            <h2>رحلتك في <em>ثلاث خطوات</em></h2>
+            <p>من اختيار احتياجك إلى أول حصة، ابدأ حين تكون مستعداً.</p>
+          </div>
+          <div className="steps-grid" style={{ marginTop: 34 }}>
+            <div className="step" data-reveal>
+              <span className="n">١</span>
+              <span className="arrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5m7-7l-7 7 7 7" /></svg></span>
+              <h3>أنشئ حسابك</h3>
+              <p>ابدأ بتحديد احتياجك والمرحلة الدراسية في دقائق.</p>
+            </div>
+            <div className="step d1" data-reveal>
+              <span className="n">٢</span>
+              <span className="arrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5m7-7l-7 7 7 7" /></svg></span>
+              <h3>استكشف الخيارات</h3>
+              <p>تعرّف على المدرسين والمواد المتاحة وقارن بينها.</p>
+            </div>
+            <div className="step d2" data-reveal>
+              <span className="n">٣</span>
+              <h3>ابدأ التعلّم</h3>
+              <p>اختر الوقت المناسب وانطلق في حصتك الأولى.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= SUBJECT GUIDES (/tutoring/) ================= */}
+      <section className="section guides">
+        <div className="wrap">
+          <div className="sec-head center" data-reveal>
+            <span className="kicker on-light">أدلة المواد والدروس</span>
+            <h2>تعرّف على المادة <em>قبل أول حصة</em></h2>
+            <p>أدلة مبسطة لكل مادة، حسب مدينتك ونوع الدرس أونلاين أو حضوري، لتعرف ما تحتاجه بالضبط قبل البحث عن مدرس.</p>
+          </div>
+          <div className="city-chips" data-reveal>
+            {CITIES.map((c) => <span key={c}>{c}</span>)}
+          </div>
+          <div className="guides-grid">
+            {GUIDES.map((g) => (
+              <a key={g.href} className={`gcard ${g.delay}`.trim()} href={g.href} target="_blank" rel="noopener" data-reveal>
+                <span className="sym" style={{ background: g.bg, color: g.color }}>{g.sym}</span>
+                <h3>{g.title}</h3>
+                <p>{g.text}</p>
+                <span className="more">اقرأ دليل المادة <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5m7-7l-7 7 7 7" /></svg></span>
+              </a>
+            ))}
+          </div>
+          <div style={{ textAlign: "center", marginTop: 26 }} data-reveal>
+            <a className="btn btn-primary" href={TUTORING} target="_blank" rel="noopener">تصفح أدلة المواد
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5m7-7l-7 7 7 7" /></svg>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= APP (dark band) ================= */}
+      <section className="section band-dark">
+        <div className="wrap app-grid">
+          <div data-reveal="right">
+            <span className="kicker on-dark">تعلّمك في جيبك</span>
+            <h2 style={{ fontSize: "clamp(28px,4.4vw,42px)", fontWeight: 900, margin: "18px 0 14px", color: "#fff" }}>تابع رحلتك <em style={{ fontStyle: "normal", color: "#3FD3A5" }}>من مكان واحد</em></h2>
+            <p style={{ color: "#9FB6C8", fontSize: 17 }}>تواصل مع مدرسك، تابع حصصك وموادك، واستكشف أدوات المنصة من تطبيق مصمم ليبقى واضحاً.</p>
+            <div className="app-list">
+              <div className="app-item">
+                <span className="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span>
+                <span><b>تابع حصصك</b><span>رتّب تفاصيل تعلمك في مكان واحد</span></span>
               </div>
-            </Link>;
-          })}</div> : <div className="mt-9 rounded-3xl border border-dashed border-[#17344d]/20 bg-white px-6 py-10 text-center"><GraduationCap className="mx-auto h-8 w-8 text-[#16776c]" aria-hidden="true" /><p className="mt-3 text-sm font-extrabold">اكتشف المدرسين المتاحين</p><p className="mt-2 text-xs text-[#17344d]/60">تصفح المواد والمدرسين في صفحة البحث.</p><Link to={user ? "/search" : "/teachers"} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#16776c] px-5 py-3 text-xs font-extrabold text-white">ابحث عن مدرس <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /></Link></div>}
-        </section>
+              <div className="app-item">
+                <span className="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.4 8.4 0 01-8.5 8.5c-1.5 0-3-.4-4.2-1L3 20l1-5.3A8.5 8.5 0 1121 11.5z" /></svg></span>
+                <span><b>ابقَ على تواصل</b><span>محادثة مباشرة مع مدرسك ضمن تجربتك</span></span>
+              </div>
+              <div className="app-item">
+                <span className="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V2H6.5A2.5 2.5 0 004 4.5z" /></svg></span>
+                <span><b>راجع موادك</b><span>ارجع إلى ملفاتك وواجباتك بسهولة</span></span>
+              </div>
+            </div>
+            <div className="store-btns">
+              <Link className="store-btn" to="/install">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.53 4.08zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" /></svg>
+                <span><small>حمّله من</small><b>App Store</b></span>
+              </Link>
+              <Link className="store-btn" to="/install">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3.6 2.3c-.3.3-.5.8-.5 1.4v16.6c0 .6.2 1.1.5 1.4l.1.1 9.3-9.3v-.2L3.7 2.2zM16.8 8.9L5.5 2.6l7.9 7.9 3.4-1.6zm-11.3 9.9l11.3 6.3-3.4-1.6-7.9-7.9 2.2 2.2zm13.1-5.6l-3.8 2.1 3.8 2.2 4.3-2.4c1.2-.7 1.2-1.8 0-2.5z" /></svg>
+                <span><small>حمّله من</small><b>Google Play</b></span>
+              </Link>
+            </div>
+          </div>
+          <div className="phone-stage" data-reveal="zoom">
+            <img src={appPreview} alt="تطبيق أجيال المعرفة" />
+          </div>
+        </div>
+      </section>
 
-        <section className="mx-5 mb-12 overflow-hidden rounded-[1.75rem] border border-[#17344d]/10 bg-white md:mx-auto md:max-w-7xl">
-          <div className="grid gap-7 px-6 py-9 sm:px-9 md:grid-cols-[1.2fr_.8fr] md:items-center md:px-12 md:py-12"><div><p className="text-xs font-extrabold tracking-[.12em] text-[#16776c]">خطوتك التالية تبدأ هنا</p><h2 className="mt-3 max-w-lg text-3xl font-black leading-tight text-[#17344d] md:text-4xl">افتح باباً جديداً للتعلّم</h2><p className="mt-4 max-w-md text-sm leading-7 text-[#17344d]/65">سجّل الدخول لاستكشاف تجربة أجيال المعرفة، أو انضم إلى مجتمعنا التعليمي كمدرس.</p></div><div className="flex flex-col gap-3 sm:flex-row md:justify-end"><Link to={ctaTarget} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#16776c] px-5 py-3 text-xs font-extrabold text-white transition hover:bg-[#105f58]">ابدأ التعلّم <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /></Link><Link to="/teach-with-us" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#17344d]/15 bg-white px-5 py-3 text-xs font-extrabold text-[#17344d] transition hover:border-[#16776c]/40">انضم كمدرس</Link></div></div>
-        </section>
-      </main>
-      <Footer />
+      {/* ================= TEACHERS ================= */}
+      <section className="section">
+        <div className="wrap">
+          <div className="sec-head" data-reveal>
+            <span className="kicker on-light">مدرسون يساعدونك على التقدم</span>
+            <h2>ابدأ مع مدرس <em>يناسبك</em></h2>
+            <p>تعرّف على مجموعة من المدرسين واختر من يساعدك على التقدم في مادتك.</p>
+          </div>
+          {teachers.length > 0 && (
+            <div className="teach-grid">
+              {teachers.map((t, i) => (
+                <div className={`teach${i === 1 ? " d1" : i === 2 ? " d2" : ""}`} key={`${t.name}-${i}`} data-reveal>
+                  <div className="avatar-wrap">
+                    <span className="badge-feat">{t.badge || "مدرس مميز"}</span>
+                    {t.img ? (
+                      <img className="avatar-img" src={t.img} alt={t.name} loading="lazy" />
+                    ) : (
+                      <div className="avatar" style={{ background: AVATAR_GRADIENTS[i % AVATAR_GRADIENTS.length] }}>{teacherInitial(t.name)}</div>
+                    )}
+                  </div>
+                  <div className="body">
+                    <div className="row"><b>{t.name}</b><span className="rate">★ {t.rating.toFixed(1)}</span></div>
+                    <div className="subj">{t.subject}</div>
+                    <div className="meta"><span>{toAr(t.sessions)} حصة · {toAr(t.students)} طالباً</span></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div style={{ textAlign: "center", marginTop: 40 }} data-reveal>
+            <Link className="btn btn-dark" to={findTeacherTo}>تصفح جميع المدرسين
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5m7-7l-7 7 7 7" /></svg>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= TESTIMONIAL (gold band) ================= */}
+      <section className="section band-gold">
+        <div className="wrap">
+          <div className="quote-card" data-reveal="zoom">
+            <div className="stars">{starIcon}{starIcon}{starIcon}{starIcon}{starIcon}</div>
+            <div className="qic">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M10 7H6a3 3 0 00-3 3v7h7v-7H7c0-1.7 1.3-3 3-3zm11 0h-4a3 3 0 00-3 3v7h7v-7h-3c0-1.7 1.3-3 3-3z" /></svg>
+            </div>
+            <p>ابني كان يعاني في الرياضيات، وبعد شهرين مع مدرسه من أجيال المعرفة تغيّرت درجاته تماماً. أكثر ما أعجبني تقارير المتابعة بعد كل حصة.</p>
+            <div className="who">أم سيف · ولية أمر من الدمام</div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= FINAL CTA ================= */}
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="wrap">
+          <div className="cta-final" data-reveal="zoom">
+            <h2>افتح باباً جديداً للتعلّم</h2>
+            <p>سجّل الآن لاستكشاف تجربة أجيال المعرفة، أو انضم إلى مجتمعنا التعليمي كمدرس.</p>
+            <div className="row">
+              <Link className="btn btn-light-solid" to={startTo}>ابدأ التعلّم
+                {arrowIcon}
+              </Link>
+              <Link className="btn btn-outline" to="/teach-with-us">انضم كمدرس</Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= FOOTER ================= */}
+      <footer className="lv3-ftr">
+        <div className="wrap foot-grid">
+          <div>
+            <div className="foot-brand">
+              <img src={logo} alt="" />
+              <span><span className="t1">أجيال المعرفة</span><br /><span className="t2">تعلّم بثقة</span></span>
+            </div>
+            <p style={{ fontSize: 14, maxWidth: 290 }}>منصة تعليمية سعودية تجمع الطالب بمدرسه المناسب، أونلاين وحضورياً، من التأسيس إلى التفوق.</p>
+          </div>
+          <div>
+            <h4>المنصة</h4>
+            <ul>
+              <li><Link to={findTeacherTo}>ابحث عن مدرس</Link></li>
+              <li><Link to="/packages">الباقات التعليمية</Link></li>
+              <li><Link to="/teach-with-us">انضم كمدرس</Link></li>
+              <li><Link to="/help">مركز المساعدة</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h4>الدعم</h4>
+            <ul>
+              <li><Link to="/faq">الأسئلة الشائعة</Link></li>
+              <li><Link to="/privacy">سياسة الخصوصية</Link></li>
+              <li><Link to="/terms">الشروط والأحكام</Link></li>
+              <li><Link to="/refund">سياسة الاسترداد</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h4>تواصل معنا</h4>
+            <ul>
+              <li><a href="mailto:info@ajyalalmaerifa.com">info@ajyalalmaerifa.com</a></li>
+              <li><a href="tel:+966557406490" dir="ltr">+966 55 740 6490</a></li>
+              <li><span>المملكة العربية السعودية</span></li>
+            </ul>
+          </div>
+        </div>
+        <div className="foot-bottom">© ٢٠٢٦ منصة أجيال المعرفة · جميع الحقوق محفوظة</div>
+      </footer>
+
       <SanadGuestChat />
     </div>
   );
