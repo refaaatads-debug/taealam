@@ -6,7 +6,7 @@ import {
   ShieldCheck, Sparkles, UsersRound,
 } from "lucide-react";
 import Footer from "@/components/Footer";
-import Navbar from "@/components/Navbar";
+import LandingHeader from "@/components/LandingHeader";
 import SEOHead from "@/components/SEOHead";
 import TeacherSearchJourney from "@/components/TeacherSearchJourney";
 import "./teacher-search-landing.css";
@@ -45,7 +45,7 @@ export default function TeacherSearchLanding() {
         description="ابدأ حسابك في أجيال المعرفة، واستكشف خيارات المعلّمين والدروس الحضورية وعن بُعد، مع سند وأدوات تساعدك على الفهم."
         canonical="/teachers"
       />
-      <Navbar />
+      <LandingHeader />
       <main className="ajyal-discovery min-h-[100dvh]" dir="rtl">
         <header className="ad-hero" id="top">
           <div className="ad-wrap ad-hero-grid">

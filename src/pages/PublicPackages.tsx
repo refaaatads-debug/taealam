@@ -23,7 +23,7 @@ import {
   Video,
 } from "lucide-react";
 import SEOHead from "@/components/SEOHead";
-import Navbar from "@/components/Navbar";
+import LandingHeader from "@/components/LandingHeader";
 import Footer from "@/components/Footer";
 import "./PublicPackages.css";
 
@@ -333,7 +333,7 @@ export default function PublicPackages() {
         description="تعرّف على أنواع الدعم التعليمي في منصة أجيال المعرفة: تأسيس، حصص فردية، متابعة دراسية، وتعلّم عن بُعد أو حضورياً."
         canonical="/packages"
       />
-      <Navbar />
+      <LandingHeader />
       <div dir="rtl" className="public-packages-page min-h-[100dvh] overflow-x-hidden">
         <main>
           <section className="packages-hero">

@@ -6,7 +6,7 @@ import {
   CheckCircle2, Calendar, Video, TrendingUp, Award, ArrowLeft,
   UserPlus, FileCheck, Wallet, Star,
 } from "lucide-react";
-import Navbar from "@/components/Navbar";
+import LandingHeader from "@/components/LandingHeader";
 import SEOHead from "@/components/SEOHead";
 import Footer from "@/components/Footer";
 import BottomNav from "@/components/BottomNav";
@@ -91,7 +91,7 @@ export default function TeachWithUs() {
   return (
     <div className="teacher-page min-h-[100dvh] pb-16 font-cairo md:pb-0" dir="rtl">
       <SEOHead title="انضم كمدرس" description="قدّم طلبك للتدريس أونلاين مع منصة أجيال المعرفة." canonical="/teach-with-us" />
-      <Navbar />
+      <LandingHeader />
       <main>
         <section className="tw-hero">
           <div className="tw-shell tw-hero-layout">

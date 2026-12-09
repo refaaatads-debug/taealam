@@ -300,3 +300,6 @@
   .landing-v3 *,.landing-v3 *::before,.landing-v3 *::after{animation:none!important;transition:none!important}
   .landing-v3 [data-reveal]{opacity:1;transform:none}
 }
+
+/* Shared header on public sub-pages: no full-height hero wrapper needed. */
+.landing-v3.lv3-header-only{min-height:0;background:transparent;overflow-x:visible}

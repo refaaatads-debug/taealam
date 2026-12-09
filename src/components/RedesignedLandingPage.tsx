@@ -21,7 +21,7 @@ export type LandingTeacher = {
 
 interface Props { user: unknown; teachers: LandingTeacher[] }
 
-const TUTORING = "https://ajyalalmaerifa.com/tutoring/";
+const TUTORING = "/tutoring/";
 
 const toAr = (n: number) => n.toLocaleString("ar-EG");
 
@@ -163,7 +163,7 @@ export default function RedesignedLandingPage({ user, teachers }: Props) {
           </Link>
           <nav className="nav-links">
             <Link to="/">الرئيسية</Link>
-            <a href={TUTORING} target="_blank" rel="noopener">أدلة المواد</a>
+            <a href={TUTORING}>أدلة المواد</a>
             <Link to={findTeacherTo}>ابحث عن مدرس</Link>
             <Link to="/packages">الباقات التعليمية</Link>
             <Link to="/teach-with-us">انضم كمدرس</Link>
@@ -324,7 +324,7 @@ export default function RedesignedLandingPage({ user, teachers }: Props) {
           </div>
           <div className="guides-grid">
             {GUIDES.map((g) => (
-              <a key={g.href} className={`gcard ${g.delay}`.trim()} href={g.href} target="_blank" rel="noopener" data-reveal>
+              <a key={g.href} className={`gcard ${g.delay}`.trim()} href={g.href} data-reveal>
                 <span className="sym" style={{ background: g.bg, color: g.color }}>{g.sym}</span>
                 <h3>{g.title}</h3>
                 <p>{g.text}</p>
@@ -333,7 +333,7 @@ export default function RedesignedLandingPage({ user, teachers }: Props) {
             ))}
           </div>
           <div style={{ textAlign: "center", marginTop: 26 }} data-reveal>
-            <a className="btn btn-primary" href={TUTORING} target="_blank" rel="noopener">تصفح أدلة المواد
+            <a className="btn btn-primary" href={TUTORING}>تصفح أدلة المواد
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5m7-7l-7 7 7 7" /></svg>
             </a>
           </div>
