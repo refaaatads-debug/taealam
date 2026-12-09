@@ -3,7 +3,7 @@ import { HelpCircle, ChevronDown, Search, BookOpen, CreditCard, Users, Settings,
 import { useState } from "react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Input } from "@/components/ui/input";
-import Navbar from "@/components/Navbar";
+import LandingHeader from "@/components/LandingHeader";
 import SEOHead from "@/components/SEOHead";
 import Footer from "@/components/Footer";
 import { BRAND_NAME } from "@/lib/brand";
@@ -85,7 +85,7 @@ const FAQ = () => {
   return (
     <div className="min-h-screen bg-background text-[#102f50]" dir="rtl">
       <SEOHead title="الأسئلة الشائعة" description="إجابات عن أسئلة الطلاب وأولياء الأمور حول الحجز والحصص والدفع في منصة أجيال المعرفة." canonical="/faq" />
-      <Navbar />
+      <LandingHeader />
       <PublicPageHeader
         icon={HelpCircle}
         eyebrow="دعم واضح ومباشر"

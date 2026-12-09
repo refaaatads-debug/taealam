@@ -12,8 +12,9 @@ const TUTORING = "/tutoring/";
  * variant with a spacer for the fixed header height.
  */
 export default function LandingHeader() {
-  const { user } = useAuth();
+  const { user, roles } = useAuth();
   const findTeacherTo = user ? "/search" : "/teachers";
+  const dashboardTo = roles.includes("admin") ? "/admin" : roles.includes("teacher") ? "/teacher" : roles.includes("student") ? "/student" : "/";
   return (
     <div className="landing-v3 lv3-header-only" dir="rtl">
       <header className="lv3-hdr solid">
@@ -30,8 +31,14 @@ export default function LandingHeader() {
             <Link to="/teach-with-us">انضم كمدرس</Link>
           </nav>
           <div className="nav-cta">
-            <Link className="btn btn-dark" to="/login">تسجيل الدخول</Link>
-            <Link className="btn btn-primary" to="/signup">ابدأ مجاناً</Link>
+            {user ? (
+              <Link className="btn btn-primary" to={dashboardTo}>لوحة التحكم</Link>
+            ) : (
+              <>
+                <Link className="btn btn-dark" to="/login">تسجيل الدخول</Link>
+                <Link className="btn btn-primary" to="/signup">ابدأ مجاناً</Link>
+              </>
+            )}
           </div>
         </div>
       </header>

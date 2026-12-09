@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import Navbar from "@/components/Navbar";
+import LandingHeader from "@/components/LandingHeader";
 import BottomNav from "@/components/BottomNav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Smartphone, Download, CheckCircle2, Apple, Chrome, Share2, ArrowRight } from "lucide-react";
+
+const PLAY_STORE_URL = "https://play.google.com/apps/testing/com.ajyalalmaerifa.app";
 
 interface BIPEvent extends Event {
   prompt: () => Promise<void>;
@@ -54,7 +56,7 @@ const Install = () => {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      <Navbar />
+      <LandingHeader />
       <main className="container mx-auto px-4 py-8 max-w-2xl">
         <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4">
           <ArrowRight className="h-4 w-4" /> العودة للرئيسية
@@ -93,7 +95,7 @@ const Install = () => {
             )}
 
             {/* iOS instructions */}
-            {platform === "ios" && (
+            {(platform === "ios" || platform === "desktop") && (
               <Card className="mb-4">
                 <CardContent className="p-6">
                   <div className="flex items-center gap-3 mb-4">
@@ -122,28 +124,25 @@ const Install = () => {
               </Card>
             )}
 
-            {/* Android instructions */}
-            {(platform === "android" || platform === "desktop") && !deferred && (
+            {/* Android: Google Play */}
+            {(platform === "android" || platform === "desktop") && (
               <Card className="mb-4">
-                <CardContent className="p-6">
-                  <div className="flex items-center gap-3 mb-4">
+                <CardContent className="p-6 text-center">
+                  <div className="flex items-center justify-center gap-3 mb-4">
                     <Chrome className="h-8 w-8" />
-                    <h3 className="text-lg font-bold">على Android / Chrome</h3>
+                    <h3 className="text-lg font-bold">على Android</h3>
                   </div>
-                  <ol className="space-y-3 text-sm">
-                    <li className="flex items-start gap-3">
-                      <span className="bg-primary/10 text-primary font-bold rounded-full w-6 h-6 flex items-center justify-center shrink-0">1</span>
-                      <span>افتح القائمة <strong>⋮</strong> في أعلى المتصفح</span>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <span className="bg-primary/10 text-primary font-bold rounded-full w-6 h-6 flex items-center justify-center shrink-0">2</span>
-                      <span>اختر <strong>"تثبيت التطبيق"</strong> أو <strong>"إضافة إلى الشاشة الرئيسية"</strong></span>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <span className="bg-primary/10 text-primary font-bold rounded-full w-6 h-6 flex items-center justify-center shrink-0">3</span>
-                      <span>اضغط <strong>"تثبيت"</strong> للتأكيد</span>
-                    </li>
-                  </ol>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    تطبيق أجيال المعرفة متاح على Google Play (إصدار تجريبي). افتح صفحة التطبيق وثبّته من المتجر مباشرةً.
+                  </p>
+                  <Button size="lg" asChild className="w-full md:w-auto gap-2">
+                    <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">
+                      <Download className="h-5 w-5" /> فتح صفحة التطبيق على Google Play
+                    </a>
+                  </Button>
+                  <p className="text-xs text-muted-foreground mt-3">
+                    قد يُطلب تسجيل الدخول بحساب Google والانضمام كمختبِر أولاً لأن التطبيق في المسار التجريبي.
+                  </p>
                 </CardContent>
               </Card>
             )}

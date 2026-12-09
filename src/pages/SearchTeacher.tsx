@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import Navbar from "@/components/Navbar";
+import LandingHeader from "@/components/LandingHeader";
 import Footer from "@/components/Footer";
 import BottomNav from "@/components/BottomNav";
 import { Search, Star, Filter, BookOpen, Clock, CheckCircle, Users, CalendarCheck, ArrowRight, Loader2, X, Package, CreditCard, PartyPopper, Sparkles, MapPin, Monitor } from "lucide-react";
@@ -434,7 +434,7 @@ const SearchTeacher = () => {
     <>
       <SEOHead title="ابحث عن مدرس خصوصي | دروس رياضيات وفيزياء وانجليزي" description="ابحث بين مئات المدرسين المعتمدين في السعودية. فلتر حسب المادة والمستوى والسعر. احجز حصتك الأولى مجاناً." canonical="/search" noIndex />
     <div className="min-h-screen flex flex-col bg-background text-[#102f50] pb-16 md:pb-0">
-      <Navbar />
+      <LandingHeader />
 
       <div className="border-b border-[#102f50]/10 bg-background py-10 md:py-14 relative overflow-hidden">
         <div className="absolute inset-0 opacity-50">

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import Navbar from "@/components/Navbar";
+import LandingHeader from "@/components/LandingHeader";
 import SEOHead from "@/components/SEOHead";
 import BottomNav from "@/components/BottomNav";
 import { Card, CardContent } from "@/components/ui/card";
@@ -55,7 +55,7 @@ const HelpCenter = () => {
   return (
     <div className="min-h-screen bg-background pb-32">
       <SEOHead title="مركز المساعدة" description="مساعدة ودعم لاستخدام منصة أجيال المعرفة: الحجز والحصص والحساب." canonical="/help" />
-      <Navbar />
+      <LandingHeader />
       <main className="container mx-auto px-4 py-6 max-w-3xl">
         <Button variant="ghost" onClick={() => navigate(-1)} className="mb-4 gap-2">
           <ArrowRight className="h-4 w-4" /> رجوع

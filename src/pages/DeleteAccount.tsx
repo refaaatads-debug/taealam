@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
-import Navbar from "@/components/Navbar";
+import LandingHeader from "@/components/LandingHeader";
 import Footer from "@/components/Footer";
 import PublicPageHeader from "@/components/PublicPageHeader";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,7 +35,7 @@ const DeleteAccount = () => {
 
   return (
     <div className="min-h-screen bg-background text-[#102f50]" dir="rtl">
-      <Navbar />
+      <LandingHeader />
       <PublicPageHeader icon={Trash2} eyebrow="بياناتك بيدك" title="طلب حذف الحساب" description="اطلب حذف حسابك وبياناتك من منصة أجيال المعرفة" />
       <main className="container max-w-3xl py-14 space-y-6">
         <section className="bg-card rounded-2xl border shadow-sm p-6 space-y-3 text-sm text-muted-foreground leading-relaxed">
